@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List, Literal, Optional
 
-from .versions import FMVersionMajor
+from .versions import FMVersionMajor, FMVersionParts, has_feature_release
 
 __all__ = [
     "HttpMethod",
@@ -19,6 +19,7 @@ __all__ = [
     "FM_ENDPOINTS",
     "get_endpoint",
     "get_endpoints_for_version",
+    "get_endpoints_for_server_version",
 ]
 
 #: HTTP methods used by the OData API.
@@ -60,6 +61,10 @@ class FMEndpoint:
     content_type: Optional[str] = None
     #: Query options supported by this endpoint.
     query_options: List[str] = field(default_factory=list)
+    #: Exact point-release capability required when major-version gating is insufficient.
+    requires_feature_release: Optional[str] = None
+    #: Additional implementation or introduction notes.
+    notes: Optional[str] = None
 
 
 #: All OData API endpoints.
@@ -110,6 +115,12 @@ FM_ENDPOINTS: List[FMEndpoint] = [
                description="Update a record", min_version="20",
                category="crud", content_type="application/json",
                also_methods=["PUT"]),
+    FMEndpoint(id="updateRecords", method="PATCH",
+               path="/{database}/{table}",
+               description="Update multiple records matching $filter criteria", min_version="20",
+               category="crud", content_type="application/json",
+               also_methods=["PUT"], query_options=["$filter"],
+               notes="Collection-level PATCH predates 26.1.1; exact introduction version is not established. FMS 26.1.1 adds Prefer maxpagesize response handling."),
     FMEndpoint(id="deleteRecord", method="DELETE",
                path="/{database}/{table}({key})",
                description="Delete a record", min_version="20",
@@ -181,6 +192,11 @@ FM_ENDPOINTS: List[FMEndpoint] = [
                path="/{database}/Webhook.Delete({webhookId})",
                description="Delete a webhook by id", min_version="22",
                category="webhooks"),
+    FMEndpoint(id="deleteAllWebhooks", method="POST",
+               path="/{database}/Webhook.DeleteAll",
+               description="Delete all webhooks defined for a database", min_version="26",
+               category="webhooks", requires_feature_release="webhookDeleteAll",
+               notes="Introduced in FileMaker Server 26.1.1. Cannot be used inside a $batch request."),
     FMEndpoint(id="getWebhook", method="GET",
                path="/{database}/Webhook.Get({webhookId})",
                description="Get specified webhook data by id", min_version="22",
@@ -217,3 +233,17 @@ def get_endpoints_for_version(version: FMVersionMajor) -> List[FMEndpoint]:
         return list(FM_ENDPOINTS)
     idx = _VERSION_ORDER.index(version)
     return [e for e in FM_ENDPOINTS if _VERSION_ORDER.index(e.min_version) <= idx]
+
+
+def get_endpoints_for_server_version(version: FMVersionParts) -> List[FMEndpoint]:
+    """Get endpoints available for an exact server version.
+
+    Applies both the existing major-version matrix and exact point-release
+    requirements such as the 26.1.1 ``webhookDeleteAll`` gate.
+    """
+    major = str(version.major)
+    base = get_endpoints_for_version(major) if major in _VERSION_ORDER else list(FM_ENDPOINTS)  # type: ignore[arg-type]
+    return [
+        e for e in base
+        if e.requires_feature_release is None or has_feature_release(version, e.requires_feature_release)  # type: ignore[arg-type]
+    ]

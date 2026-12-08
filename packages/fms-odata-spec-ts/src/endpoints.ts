@@ -4,7 +4,8 @@
  * @see docs/02-endpoints.md
  */
 
-import type { FMVersionMajor } from './versions.js';
+import { hasFeatureRelease } from './versions.js';
+import type { FMFeatureReleaseKey, FMVersionMajor, FMVersionParts } from './versions.js';
 
 /** HTTP methods used by the OData API. */
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -41,6 +42,10 @@ export interface FMEndpoint {
   queryOptions?: string[];
   /** Endpoint category. */
   category: EndpointCategory;
+  /** Exact point-release capability required for this endpoint, when major-version gating is insufficient. */
+  requiresFeatureRelease?: FMFeatureReleaseKey;
+  /** Additional implementation or introduction notes. */
+  notes?: string;
 }
 
 /** All OData API endpoints. */
@@ -61,6 +66,7 @@ export const FM_ENDPOINTS: FMEndpoint[] = [
   // CRUD
   { id: 'createRecord', method: 'POST', path: '/{database}/{table}', description: 'Create a new record', minVersion: '20', category: 'crud', contentType: 'application/json', alsoMethods: ['PUT'] },
   { id: 'updateRecord', method: 'PATCH', path: '/{database}/{table}({key})', description: 'Update a record', minVersion: '20', category: 'crud', contentType: 'application/json', alsoMethods: ['PUT'] },
+  { id: 'updateRecords', method: 'PATCH', path: '/{database}/{table}', description: 'Update multiple records matching $filter criteria', minVersion: '20', category: 'crud', contentType: 'application/json', alsoMethods: ['PUT'], queryOptions: ['$filter'], notes: 'Collection-level PATCH predates 26.1.1; exact introduction version is not established. FMS 26.1.1 adds Prefer maxpagesize response handling.' },
   { id: 'deleteRecord', method: 'DELETE', path: '/{database}/{table}({key})', description: 'Delete a record', minVersion: '20', category: 'crud' },
   { id: 'updateRecordRef', method: 'POST', path: '/{database}/{table}({key})/{relatedTable}/$ref', description: 'Add/replace a record reference', minVersion: '20', category: 'crud', contentType: 'application/json', alsoMethods: ['PATCH', 'PUT', 'DELETE'] },
 
@@ -86,6 +92,7 @@ export const FM_ENDPOINTS: FMEndpoint[] = [
   // Webhooks
   { id: 'createWebhook', method: 'POST', path: '/{database}/Webhook.Add', description: 'Create a webhook', minVersion: '22', category: 'webhooks', contentType: 'application/json' },
   { id: 'deleteWebhook', method: 'POST', path: '/{database}/Webhook.Delete({webhookId})', description: 'Delete a webhook by id', minVersion: '22', category: 'webhooks' },
+  { id: 'deleteAllWebhooks', method: 'POST', path: '/{database}/Webhook.DeleteAll', description: 'Delete all webhooks defined for a database', minVersion: '26', category: 'webhooks', requiresFeatureRelease: 'webhookDeleteAll', notes: 'Introduced in FileMaker Server 26.1.1. Cannot be used inside a $batch request.' },
   { id: 'getWebhook', method: 'GET', path: '/{database}/Webhook.Get({webhookId})', description: 'Get specified webhook data by id', minVersion: '22', category: 'webhooks' },
   { id: 'getAllWebhooks', method: 'GET', path: '/{database}/Webhook.GetAll', description: 'Get all webhooks', minVersion: '22', category: 'webhooks' },
   { id: 'invokeWebhook', method: 'POST', path: '/{database}/Webhook.Invoke({webhookId})', description: 'Manually invoke a webhook (body: { rowIDs: [...] })', minVersion: '22', category: 'webhooks', contentType: 'application/json' },
@@ -102,4 +109,20 @@ export function getEndpointsForVersion(version: FMVersionMajor): FMEndpoint[] {
   const idx = order.indexOf(version);
   if (idx === -1) return FM_ENDPOINTS; // future = all
   return FM_ENDPOINTS.filter((e) => order.indexOf(e.minVersion) <= idx);
+}
+
+
+/**
+ * Get endpoints available for an exact server version.
+ *
+ * This applies both the existing major-version matrix and exact point-release
+ * requirements such as the 26.1.1 webhookDeleteAll gate. Versions with an
+ * unknown or future major are treated like the existing major-version helper:
+ * all major-level endpoints are considered, then exact gates are applied.
+ */
+export function getEndpointsForServerVersion(version: FMVersionParts): FMEndpoint[] {
+  const major = String(version.major) as FMVersionMajor;
+  const knownMajors: FMVersionMajor[] = ['20', '21', '22', '26'];
+  const base = knownMajors.includes(major) ? getEndpointsForVersion(major) : FM_ENDPOINTS;
+  return base.filter((e) => !e.requiresFeatureRelease || hasFeatureRelease(version, e.requiresFeatureRelease));
 }

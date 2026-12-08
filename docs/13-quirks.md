@@ -176,17 +176,19 @@ There is no top-level `scriptError` field — the error code lives inside `scrip
 
 **Workaround**: Limit URLs to 2,000 characters for cross-platform safety. For very complex filters, consider using batch requests or server-side scripts.
 
-## `$apply` aggregate() parser bug (Claris 2026)
+## `$apply` aggregate() parser bug (pre-26.1.1)
 
-**Behavior**: On FileMaker Server 2026 (v26), the `$apply` parser fails to parse `aggregate(...)` transformation expressions, returning:
+**Behavior**: Early FileMaker Server 2026 (26.0.x) observations failed to parse `aggregate(...)` transformation expressions, returning:
 
 ```json
 {"error": {"code": "-1002", "message": "Error: parse failure in URL at: ')'"}}
 ```
 
-This occurs regardless of URL encoding for parentheses or the specific aggregation function used (`sum`, `countdistinct`, etc.). The `$metadata` document advertises support for both `aggregate` and `groupby` transformations via the `Org.OData.Aggregation.V1.ApplySupportedDefaults` annotation, but only `groupby` works in practice.
+The `$metadata` document advertised support for both `aggregate` and `groupby` transformations via the `Org.OData.Aggregation.V1.ApplySupportedDefaults` annotation, but only `groupby` worked in those observations.
 
-**Workaround**: Use `groupby((fields))` without aggregation instead of `aggregate(...)`. For counting records, use `$count=true` instead of `aggregate($count as total)`. This bug may be fixed in a future FMS point release.
+**26.1.1 status**: this failure was not reproduced on a live FileMaker Server 26.1.1 server. `aggregate($count as RecordCount)`, grouped aggregation, and chained transformations returned successful responses.
+
+**Workaround on affected pre-26.1.1 servers**: use `groupby((fields))` without aggregation instead of `aggregate(...)`. For counting records, use `$count=true` instead of `aggregate($count as total)`.
 
 ## Parentheses must not be percent-encoded in `$apply`
 
@@ -199,15 +201,17 @@ This occurs regardless of URL encoding for parentheses or the specific aggregati
 // Right:  $apply=groupby((first_name,last_name))
 ```
 
-## Single-field `groupby` may fail on FMS v26
+## Single-field `groupby` may fail on pre-26.1.1 FMS v26
 
-**Behavior**: On FileMaker Server 2026 (v26), `groupby((single_field))` with only one grouping field may fail with:
+**Behavior**: On early FileMaker Server 2026 (26.0.x), `groupby((single_field))` with only one grouping field could fail with:
 
 ```json
 {"error": {"code": "8309", "message": "All non-aggregated field references must be in the groupby clause."}}
 ```
 
-**Workaround**: Include at least two fields in the `groupby` clause: `groupby((field1, field2))`. If only one grouping dimension is needed, add a second constant or redundant field.
+**26.1.1 status**: this failure was not reproduced on a live FileMaker Server 26.1.1 server.
+
+**Workaround on affected pre-26.1.1 servers**: include at least two fields in the `groupby` clause: `groupby((field1, field2))`.
 
 ## `id` field cannot be used in `$filter` comparison operators
 
@@ -242,6 +246,65 @@ This differs from standard OData `$batch` behavior, where POST sub-requests in a
 **Workaround**: When using `$batch` for creates, the response only indicates success/failure per record — not the created record IDs or data. If you need the created records back (e.g., to know the assigned IDs), use individual (non-batch) POST requests in parallel instead. The `parallel` strategy returns full created records with IDs.
 
 **Observed on**: FileMaker Server 2026 (v26). Verified via `fms-odata-mcp` batch operations live testing.
+
+## `$apply` chain length divergence in FMS 26.1.1
+
+**Documented behavior**: the FileMaker OData guide states that `$apply` supports chaining up to three transformation operations separated by `/`.
+
+**Observed behavior**: a live FileMaker Server 26.1.1 server accepted valid four- and five-operation chains and returned HTTP 200.
+
+**Workaround/guidance**: treat three operations as the portable documented maximum. Do not rely on longer chains unless Claris updates the documentation or downstream code feature-detects the exact server behavior.
+
+## PATCH maxpagesize does not limit writes in observed FMS 26.1.1
+
+**Documented release-note behavior**: FMS 26.1.1 PATCH requests support `Prefer: maxpagesize` and return `Preference-Applied: maxpagesize`.
+
+**Observed behavior**: live validation against FMS 26.1.1 found:
+
+- Both `Prefer: maxpagesize=1` and `Prefer: odata.maxpagesize=1` were accepted.
+- Successful responses returned `Preference-Applied: odata.maxpagesize=1`.
+- A two-record filtered PATCH with page size 1 returned only one record in the response body.
+- Both matching records were still modified in the database.
+- No `@odata.nextLink` was returned in the one-record PATCH response.
+- `$top=1` on collection PATCH did not limit the number of records updated either.
+
+**Workaround/guidance**: never use maxpagesize or `$top` as a write-safety limit. Make the `$filter` itself precisely identify only the records that may be modified. Treat maxpagesize on PATCH as response-size behavior unless future Claris documentation or server behavior proves otherwise.
+
+## Custom display names become metadata property names
+
+**Behavior**: on FMS 26.1.1+, an `fm_odata` custom display name is emitted directly as the `$metadata` property name. There is no separate annotation that says "this is a display name" or maps the display name back to the original field name.
+
+**Observed behavior**:
+
+- Responses use the display-name key.
+- Original names may still be accepted as input aliases in `$select`, `$filter`, and `$orderby`.
+- Display names containing spaces must be double-quoted in query expressions.
+- In one validation database, a renamed field produced both a valid FieldID-bearing display-name property and a residual original-name property with an incomplete `Type` and no FieldID annotation.
+
+**Workaround/guidance**: use the FieldID/FMFID annotation as the canonical identity. Treat original-name compatibility entries without complete metadata as non-canonical. Quote display names in query syntax or use FMFID instead.
+
+## Nested expand counts use `<navigation>@count` keys
+
+**Behavior**: `$count=true` inside `$expand` returns a sibling property named `<navigation>@count` next to the expanded navigation property. It is not emitted as `@odata.count` inside the expanded array.
+
+**Example shape**:
+
+```json
+{
+  "email@count": 2,
+  "email": [
+    { "address": "..." }
+  ]
+}
+```
+
+**Workaround/guidance**: downstream parsers must preserve `@` in dynamically generated response keys and should not assume count metadata only appears as `@odata.count`.
+
+## `$apply` count aliases may include `<alias>@type` keys
+
+**Behavior**: `aggregate($count as RecordCount)` responses on FMS 26.1.1 include a `RecordCount@type` key alongside `RecordCount` in observed JSON responses.
+
+**Workaround/guidance**: parsers should tolerate metadata-like keys ending in `@type` and should not treat them as business fields.
 
 ## `@odata.nextLink` pagination
 

@@ -7,7 +7,7 @@ namespace FmsOData\Spec\Query;
 /** $apply aggregate transformation. */
 final readonly class AggregateTransformation implements ApplyTransformation
 {
-    /** @param list<AggregateExpression> $expressions */
+    /** @param list<AggregateExpression|CountAggregateExpression> $expressions */
     public function __construct(
         public array $expressions,
     ) {}

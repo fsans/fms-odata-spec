@@ -17,7 +17,7 @@ final class PublicApiTest extends TestCase
 {
     public function testPackageVersion(): void
     {
-        self::assertSame('2.0.1', Package::VERSION);
+        self::assertSame('2.1.0', Package::VERSION);
     }
 
     #[DataProvider('publicClassProvider')]
@@ -45,6 +45,9 @@ final class PublicApiTest extends TestCase
             \FmsOData\Spec\Versions\FMFeatureFlags::class,
             \FmsOData\Spec\Versions\FMQueryOptionFlags::class,
             \FmsOData\Spec\Versions\FMVersionInfo::class,
+            \FmsOData\Spec\Versions\FMVersionParts::class,
+            \FmsOData\Spec\Versions\FMFeatureRelease::class,
+            \FmsOData\Spec\Versions\FMFeatureReleaseKind::class,
             \FmsOData\Spec\Versions\Versions::class,
 
             // Auth
@@ -77,6 +80,12 @@ final class PublicApiTest extends TestCase
             \FmsOData\Spec\Query\ApplyTransformation::class,
             \FmsOData\Spec\Query\AggregateTransformation::class,
             \FmsOData\Spec\Query\GroupByTransformation::class,
+            \FmsOData\Spec\Query\CountAggregateExpression::class,
+            \FmsOData\Spec\Query\ApplyFilterTransformation::class,
+            \FmsOData\Spec\Query\ApplyOrderByTransformation::class,
+            \FmsOData\Spec\Query\ApplyTopTransformation::class,
+            \FmsOData\Spec\Query\ExpandClause::class,
+            \FmsOData\Spec\Query\ExpandOptions::class,
             \FmsOData\Spec\Query\QueryParams::class,
             \FmsOData\Spec\Query\ODataCollection::class,
             \FmsOData\Spec\Query\ODataEntity::class,

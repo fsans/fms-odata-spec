@@ -89,6 +89,38 @@ export interface ODataMetadata {
   raw: string;
 }
 
+
+/** FileMaker Pro advanced field-option key used to define an OData custom display name (FMS 26.1.1+). */
+export const FM_ODATA_DISPLAY_NAME_OPTION = 'fm_odata' as const;
+
+/** Metadata representation used for OData custom display names (FMS 26.1.1+). */
+export const FM_DISPLAY_NAME_METADATA_REPRESENTATION = 'property-name' as const;
+
+/**
+ * Custom display-name behavior summary.
+ *
+ * Display names are emitted as metadata Property names, not as annotations.
+ * The immutable FieldID/FMFID annotation remains the canonical correlation
+ * mechanism. Original field names may remain input aliases, while responses
+ * use display names.
+ */
+export interface FMFieldDisplayNameSemantics {
+  definitionKey: typeof FM_ODATA_DISPLAY_NAME_OPTION;
+  metadataRepresentation: typeof FM_DISPLAY_NAME_METADATA_REPRESENTATION;
+  canonicalIdentity: 'FMFID';
+  output: 'display-name';
+  input: 'display-name-or-original-field-name-alias';
+}
+
+/** Canonical custom display-name semantics for FMS 26.1.1+. */
+export const FM_FIELD_DISPLAY_NAME_SEMANTICS: FMFieldDisplayNameSemantics = {
+  definitionKey: FM_ODATA_DISPLAY_NAME_OPTION,
+  metadataRepresentation: FM_DISPLAY_NAME_METADATA_REPRESENTATION,
+  canonicalIdentity: 'FMFID',
+  output: 'display-name',
+  input: 'display-name-or-original-field-name-alias',
+};
+
 /** FileMaker system fields. */
 export const SYSTEM_FIELDS = {
   ROWID: 'ROWID',

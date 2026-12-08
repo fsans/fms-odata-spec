@@ -70,12 +70,12 @@ Some XML serializers emit `String` before `Term`:
 **Strategy 1c — ServerVersion annotation (Claris 2026+):**
 FM 26+ adds a separate annotation with a descriptive prefix:
 ```xml
-<Annotation Term="ServerVersion" String="OData Engine 26.0.1"/>
+<Annotation Term="ServerVersion" String="OData Engine 26.1.1"/>
 ```
 
 **Strategy 1d — ServerVersion with reversed attribute order:**
 ```xml
-<Annotation String="OData Engine 26.0.1" Term="ServerVersion"/>
+<Annotation String="OData Engine 26.1.1" Term="ServerVersion"/>
 ```
 
 **Strategy 2 — Generic fallback:**
@@ -86,6 +86,23 @@ The version string may include a build number suffix (e.g. `"21.1.2.500"`). Pars
 
 **Implementation reference:**
 The `@fms-odata/spec-ts` package provides `parseServerVersion(metadataXml)` which implements all 4 strategies plus the generic fallback, returning an `FMServerVersion` object `{ major, minor, patch, raw }`. The Python package (`fms-odata-spec`) provides the same function as `parse_server_version()`, and the PHP package (`fsans/fms-odata-spec-php`) provides it as `Metadata::parseServerVersion()`. Downstream libraries should use the helper from their language's spec package rather than reimplementing the parsing logic.
+
+
+## Custom field display names (FMS 26.1.1+)
+
+FileMaker Pro 26.1.1 can define an OData-specific custom display name for a field using the `fm_odata` key in the field's advanced options. FileMaker Server 26.1.1 uses these display names for both output and input.
+
+Observed wire behavior:
+
+- The custom display name appears directly as the `$metadata` `Property/@Name` value. It is **not** emitted as a separate display-name annotation.
+- The immutable `com.filemaker.odata.FieldID` annotation (`FMFID:<n>`) remains the stable machine-readable identifier and should be used to correlate renamed/displayed fields.
+- Response JSON uses the display-name property key.
+- The original field name may still be accepted as an input alias in `$select`, `$filter`, and `$orderby`, but the response still uses the display name.
+- Display names containing spaces must be double-quoted in query expressions, for example `$select="Display Name"` or `$orderby="Display Name" asc`. Unquoted names with spaces fail with error `-1002`.
+
+Validation also revealed a metadata-generation edge case: for one renamed field, `$metadata` contained both the canonical display-name property (with type and FieldID annotations) and a residual original-name property whose `Type` was incomplete and which lacked the FieldID annotation. Consumers should treat the FieldID-bearing property as canonical and should not trust residual compatibility properties that lack type/annotation information.
+
+Because no annotation explicitly links display names to original names, metadata parsers that need a robust mapping should correlate by FMFID where possible and must tolerate missing or malformed alias entries.
 
 ## Value lists in metadata
 
@@ -167,3 +184,4 @@ Downstream libraries should:
 5. Use the product version annotation to detect the FileMaker Server version and gate features.
 6. Handle both `Edm.Stream` and `Edm.Binary` types for container fields (different versions emit different types).
 7. Auto-resolve non-ASCII field names to FMFID to avoid encoding issues in `$filter` (Claris 2026+).
+8. On FMS 26.1.1+, treat custom display names as response property names and use FMFID annotations rather than names for stable metadata correlation.

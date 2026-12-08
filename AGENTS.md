@@ -86,7 +86,7 @@ cd packages/fms-odata-spec-py
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                           # 191 tests
+pytest                           # 206 tests
 python -m build                  # sdist + wheel into dist/
 ```
 
@@ -94,7 +94,7 @@ For the PHP package (run from the repo root, where the Packagist `composer.json`
 
 ```bash
 composer install
-composer test        # PHPUnit (283 tests)
+composer test        # PHPUnit (307 tests)
 composer analyse     # PHPStan level max
 composer check       # tests + static analysis
 ```

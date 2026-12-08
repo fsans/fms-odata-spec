@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FmsOData\Spec\Endpoints;
 
 use FmsOData\Spec\Versions\FMVersionMajor;
+use FmsOData\Spec\Versions\FMVersionParts;
+use FmsOData\Spec\Versions\Versions;
 
 /**
  * Static facade for all OData API endpoints.
@@ -38,6 +40,7 @@ final class Endpoints
             // CRUD
             new FMEndpoint('createRecord', HttpMethod::POST, '/{database}/{table}', 'Create a new record', FMVersionMajor::V20, EndpointCategory::CRUD, alsoMethods: [HttpMethod::PUT], contentType: 'application/json'),
             new FMEndpoint('updateRecord', HttpMethod::PATCH, '/{database}/{table}({key})', 'Update a record', FMVersionMajor::V20, EndpointCategory::CRUD, alsoMethods: [HttpMethod::PUT], contentType: 'application/json'),
+            new FMEndpoint('updateRecords', HttpMethod::PATCH, '/{database}/{table}', 'Update multiple records matching $filter criteria', FMVersionMajor::V20, EndpointCategory::CRUD, alsoMethods: [HttpMethod::PUT], contentType: 'application/json', queryOptions: ['$filter'], notes: 'Collection-level PATCH predates 26.1.1; exact introduction version is not established. FMS 26.1.1 adds Prefer maxpagesize response handling.'),
             new FMEndpoint('deleteRecord', HttpMethod::DELETE, '/{database}/{table}({key})', 'Delete a record', FMVersionMajor::V20, EndpointCategory::CRUD),
             new FMEndpoint('updateRecordRef', HttpMethod::POST, '/{database}/{table}({key})/{relatedTable}/$ref', 'Add/replace a record reference', FMVersionMajor::V20, EndpointCategory::CRUD, alsoMethods: [HttpMethod::PATCH, HttpMethod::PUT, HttpMethod::DELETE], contentType: 'application/json'),
 
@@ -63,6 +66,7 @@ final class Endpoints
             // Webhooks
             new FMEndpoint('createWebhook', HttpMethod::POST, '/{database}/Webhook.Add', 'Create a webhook', FMVersionMajor::V22, EndpointCategory::WEBHOOKS, contentType: 'application/json'),
             new FMEndpoint('deleteWebhook', HttpMethod::POST, '/{database}/Webhook.Delete({webhookId})', 'Delete a webhook by id', FMVersionMajor::V22, EndpointCategory::WEBHOOKS),
+            new FMEndpoint('deleteAllWebhooks', HttpMethod::POST, '/{database}/Webhook.DeleteAll', 'Delete all webhooks defined for a database', FMVersionMajor::V26, EndpointCategory::WEBHOOKS, requiresFeatureRelease: 'webhookDeleteAll', notes: 'Introduced in FileMaker Server 26.1.1. Cannot be used inside a $batch request.'),
             new FMEndpoint('getWebhook', HttpMethod::GET, '/{database}/Webhook.Get({webhookId})', 'Get specified webhook data by id', FMVersionMajor::V22, EndpointCategory::WEBHOOKS),
             new FMEndpoint('getAllWebhooks', HttpMethod::GET, '/{database}/Webhook.GetAll', 'Get all webhooks', FMVersionMajor::V22, EndpointCategory::WEBHOOKS),
             new FMEndpoint('invokeWebhook', HttpMethod::POST, '/{database}/Webhook.Invoke({webhookId})', 'Manually invoke a webhook (body: { rowIDs: [...] })', FMVersionMajor::V22, EndpointCategory::WEBHOOKS, contentType: 'application/json'),
@@ -103,4 +107,26 @@ final class Endpoints
                 && \array_search($e->minVersion->value, self::VERSION_ORDER, true) <= $idx,
         ));
     }
+
+    /**
+     * Get endpoints available for an exact server version.
+     *
+     * Applies both the existing major-version matrix and exact point-release
+     * requirements such as the 26.1.1 webhookDeleteAll gate.
+     *
+     * @return list<FMEndpoint>
+     */
+    public static function forServerVersion(FMVersionParts $version): array
+    {
+        $major = (string) $version->major;
+        $majorEnum = FMVersionMajor::tryFrom($major);
+        $base = $majorEnum === null ? self::all() : self::forVersion($majorEnum);
+
+        return \array_values(\array_filter(
+            $base,
+            fn (FMEndpoint $e): bool => $e->requiresFeatureRelease === null
+                || Versions::hasFeatureRelease($version, $e->requiresFeatureRelease),
+        ));
+    }
+
 }

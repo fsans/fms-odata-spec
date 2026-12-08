@@ -52,9 +52,9 @@ These standard OData features are supported by the FileMaker OData API:
 | Query option `$orderby` | Supported | No built-in functions allowed |
 | Query option `$top` | Supported | |
 | Query option `$skip` | Supported | |
-| Query option `$expand` | Supported | |
+| Query option `$expand` | Supported | Nested `$expand` and `$count=true` in expand require FMS 26.1.1+ |
 | Query option `$count` | Supported | Inline form `?$count=true` only (not `/$count` suffix) |
-| Query option `$apply` | Supported | aggregate, groupby (Claris 2025+ / FMS 22.0+) |
+| Query option `$apply` | Supported | aggregate/groupby (FMS 22.0+); `$count` aggregate and chained transformations require FMS 26.1.1+ |
 | JSON format | Supported | `application/json` (default) |
 | Atom/XML format | Supported | `application/atom+xml` or `application/xml` |
 | `IEEE754Compatible=true` | Supported | Edm.Int64 and Edm.Decimal returned as strings |
@@ -66,6 +66,31 @@ These standard OData features are supported by the FileMaker OData API:
 | Run scripts | Supported (non-standard) | FileMaker-specific action (see [docs/06-scripts.md](06-scripts.md)) |
 | Container data upload/download | Supported (non-standard) | FileMaker-specific (see [docs/07-containers.md](07-containers.md)) |
 | Webhooks | Supported (non-standard) | FileMaker-specific (see [docs/09-webhooks.md](09-webhooks.md)) |
+
+
+## Exact point-release capability gates
+
+The major-version matrix is not sufficient for capabilities introduced in FileMaker Server point releases. In particular, the following OData capabilities require **FileMaker Server 26.1.1 or later**, even though their major version is still 26.x:
+
+| Capability | Kind | Minimum version |
+| ---------- | ---- | --------------- |
+| `aggregate($count as Alias)` in `$apply` | New capability | 26.1.1 |
+| `$apply` transformation chaining (`filter()`, `groupby()`, `aggregate()`, `top()`, `orderby()`) | New capability | 26.1.1 |
+| Nested `$expand` operations | New capability | 26.1.1 |
+| `$count=true` inside `$expand` | New capability | 26.1.1 |
+| Custom field display names for input and output | New capability | 26.1.1 |
+| `Webhook.DeleteAll` | New capability | 26.1.1 |
+| `Webhook.GetAll`/`Webhook.DeleteAll` on closed databases with creator credentials | New capability | 26.1.1 |
+| `Webhook.Invoke(id)` clearing `failedAttempts` | Behavior change | 26.1.1 |
+| PATCH `Prefer` maxpagesize handling | Behavior change | 26.1.1 |
+| Correct group counts for `$apply=groupby` with count enabled | Behavior fix | 26.1.1 |
+| `$orderby` in `$crossjoin` | Behavior fix | 26.1.1 |
+| POST responses omitting summary field contents | Behavior fix | 26.1.1 |
+| POST decimal precision preservation | Behavior fix | 26.1.1 |
+| `$apply` no longer silently ignored in `$crossjoin` | Behavior fix | 26.1.1 |
+| Concurrent same-table query performance | Performance fix | 26.1.1 |
+
+Consumers that gate features only on major version `26` may incorrectly enable these capabilities on 26.0.x. Use the exact-release registry in `schema/fms-odata-capabilities.json` or the spec package helpers.
 
 ## Unsupported OData features
 

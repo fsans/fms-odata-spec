@@ -31,6 +31,9 @@ __all__ = [
     "parse_server_version",
     "extract_major_version",
     "extract_major_version_from_metadata",
+    "FM_ODATA_DISPLAY_NAME_OPTION",
+    "FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION",
+    "FM_FIELD_DISPLAY_NAME_SEMANTICS",
 ]
 
 
@@ -284,3 +287,26 @@ def extract_major_version_from_metadata(metadata_xml: str) -> Optional[str]:
     """
     v = parse_server_version(metadata_xml)
     return str(v.major) if v else None
+
+
+#: FileMaker Pro field option key used to configure an OData display name.
+FM_ODATA_DISPLAY_NAME_OPTION = "fm_odata"
+
+#: Exact FileMaker Server version introducing custom field display names.
+FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION = "26.1.1"
+
+#: Canonical custom field display-name semantics validated against FMS 26.1.1.
+FM_FIELD_DISPLAY_NAME_SEMANTICS = SimpleNamespace(
+    option_key=FM_ODATA_DISPLAY_NAME_OPTION,
+    introduced_version=FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION,
+    metadata_representation="property-name",
+    emits_annotation=False,
+    response_property="display-name",
+    original_name_may_be_input_alias=True,
+    unquoted_names_with_spaces_rejected=True,
+    notes=(
+        "Display names become metadata Property names directly. Responses emit "
+        "display names. Original field names may remain accepted as input aliases. "
+        "No display-name annotation is emitted in validated 26.1.1 metadata."
+    ),
+)

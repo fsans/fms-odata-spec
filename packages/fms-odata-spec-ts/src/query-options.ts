@@ -81,7 +81,7 @@ export interface OrderByClause {
 /** $apply aggregate function. */
 export type AggregateFunction = 'sum' | 'min' | 'max' | 'average' | 'countdistinct';
 
-/** $apply aggregate expression. */
+/** $apply aggregate expression for a field aggregation. */
 export interface AggregateExpression {
   field: string;
   function: AggregateFunction;
@@ -90,16 +90,82 @@ export interface AggregateExpression {
   add?: number;
 }
 
+/**
+ * $apply record-count aggregate expression (FMS 26.1.1+).
+ *
+ * This is intentionally separate from AggregateExpression: `$count` does not
+ * aggregate a field, and `<field> with count` is not valid FileMaker syntax.
+ */
+export interface CountAggregateExpression {
+  function: '$count';
+  alias: string;
+}
+
+/** Any expression valid inside an aggregate() transformation. */
+export type ApplyAggregateExpression = AggregateExpression | CountAggregateExpression;
+
 /** $apply groupby expression. */
 export interface GroupByExpression {
   fields: string[];
-  aggregate?: AggregateExpression[];
+  aggregate?: ApplyAggregateExpression[];
 }
 
-/** $apply transformation (either aggregate-only or groupby with optional aggregate). */
+/** $apply filter transformation (FMS 26.1.1+). */
+export interface ApplyFilterTransformation {
+  type: 'filter';
+  /** OData boolean filter expression. May reference input fields or aggregate aliases depending on chain position. */
+  filter: string;
+}
+
+/** $apply orderby transformation (FMS 26.1.1+). */
+export interface ApplyOrderByTransformation {
+  type: 'orderby';
+  orderby: OrderByClause[];
+}
+
+/** $apply top transformation (FMS 26.1.1+). */
+export interface ApplyTopTransformation {
+  type: 'top';
+  count: number;
+}
+
+/**
+ * $apply transformation.
+ *
+ * Aggregate and groupby are available from FMS 22+. Filter, orderby, and top
+ * chain transformations require FMS 26.1.1+.
+ */
 export type ApplyTransformation =
-  | { type: 'aggregate'; expressions: AggregateExpression[] }
-  | { type: 'groupby'; expression: GroupByExpression };
+  | { type: 'aggregate'; expressions: ApplyAggregateExpression[] }
+  | { type: 'groupby'; expression: GroupByExpression }
+  | ApplyFilterTransformation
+  | ApplyOrderByTransformation
+  | ApplyTopTransformation;
+
+/** Documented maximum number of chained transformations in one $apply value. */
+export const APPLY_DOCUMENTED_MAX_TRANSFORMATIONS = 3;
+
+/** Options valid inside a typed expand clause. Nested expand/count require FMS 26.1.1+. */
+export interface ExpandOptions {
+  select?: string[];
+  filter?: string;
+  orderby?: OrderByClause[];
+  count?: boolean;
+  apply?: string;
+  expand?: ExpandClause[];
+}
+
+/** Typed representation of an `$expand` navigation clause. */
+export interface ExpandClause {
+  navigationProperty: string;
+  options?: ExpandOptions;
+}
+
+/** Template type for the response key carrying an expanded navigation count. */
+export type NavigationCountKey<Navigation extends string> = `${Navigation}@count`;
+
+/** Template type for the response key carrying an aggregate alias type annotation. */
+export type AggregateTypeKey<Alias extends string> = `${Alias}@type`;
 
 /** Query parameters for a record query. */
 export interface QueryParams {
@@ -108,6 +174,11 @@ export interface QueryParams {
   $orderby?: OrderByClause[];
   $top?: number;
   $skip?: number;
+  /**
+   * Raw expand clause(s). Typed object-model expand clauses are represented
+   * by ExpandClause; wire query parameters remain strings because FileMaker
+   * has strict URL-encoding requirements.
+   */
   $expand?: string | string[];
   $count?: boolean;
   $apply?: string;

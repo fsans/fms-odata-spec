@@ -99,3 +99,20 @@ def test_webhook_create_result_from_odata_dict() -> None:
         {"webhookResult": {"webhookID": 11}}
     )
     assert r.webhook_id == 11
+
+
+# --- FMS 26.1.1 webhook updates ------------------------------------------------
+
+def test_webhook_delete_all_operation() -> None:
+    op: WebhookOperation = "DeleteAll"
+    assert webhook_path("DB", op) == "/DB/Webhook.DeleteAll"
+
+
+def test_webhook_data_failed_attempts_roundtrip() -> None:
+    w = WebhookData(webhook="u", table_name="t", failed_attempts=3)
+    assert w.to_odata_dict()["failedAttempts"] == 3
+
+
+def test_create_params_do_not_emit_failed_attempts() -> None:
+    p = WebhookCreateParams(webhook="u", table_name="t")
+    assert "failedAttempts" not in p.to_odata_dict()

@@ -97,7 +97,7 @@ The URL version segment remains `v4` for all versions.
   - Aggregate functions: `sum`, `min`, `max`, `average`, `countdistinct`
   - `AS` aliasing for computed fields and grouping
   - Aggregation works in `$select` only, not in `$filter`
-- **Webhooks** (v22.0.4): `Webhook.Add`, `Webhook.Remove`, `Webhook.Get`, `Webhook.GetAll`, `Webhook.Invoke`
+- **Webhooks** (v22.0.4): `Webhook.Add`, `Webhook.Delete`, `Webhook.Get`, `Webhook.GetAll`, `Webhook.Invoke`
   - Subscribe to record changes (create/update/delete) and table schema changes
   - `queryHeaders` parameter controls how webhook payload is generated
 - **Metadata filtering** (v22.0.4): request specific metadata subsets instead of entire schema, dramatically reducing response times for large databases
@@ -131,6 +131,41 @@ The URL version segment remains `v4` for all versions.
 - **Webhook notification errors logged** to `fmodata.log`
 - **`ROWID: -1`** consistently returned when a table is truncated or all records deleted
 
+### FileMaker Server 26.1.1 exact-release changes
+
+FileMaker Server 26.1.1 remains major version 26.x, but it introduces OData capabilities and behavior fixes that are not present in 26.0.x. Consumers must use exact `major.minor.patch` gating for these entries.
+
+#### New capabilities in 26.1.1
+
+- **`$count` in `$apply` aggregation**: `aggregate($count as RecordCount)` counts input records or records per group.
+- **Nested `$expand`**: related records can be expanded one level further inside an expand clause.
+- **`$count=true` inside `$expand`**: related record counts are returned as `<navigation>@count` properties.
+- **`$apply` transformation chaining**: documented support for chaining up to three of `aggregate()`, `groupby()`, `filter()`, `top()`, and `orderby()` in sequence.
+- **Custom field display names**: FileMaker Pro advanced field option key `fm_odata` supplies OData display names accepted for input and emitted in output.
+- **`Webhook.DeleteAll`**: `POST /{database}/Webhook.DeleteAll` deletes all webhooks for a database. It cannot be used inside `$batch`.
+- **Closed-database webhook management**: `Webhook.GetAll` and `Webhook.DeleteAll` can work when the database is closed/unavailable if the supplied credentials match the webhook creator account; other webhook operations require an open database.
+- **`Webhook.Invoke(id)` failure reset**: successful invocation clears the webhook `failedAttempts` counter.
+
+#### Behavior fixes in 26.1.1
+
+- PATCH requests now process `Prefer` maxpagesize and return `Preference-Applied` for it. Live validation found that this limited the number of records returned in the PATCH response but did **not** limit the number of matching records actually updated; see [docs/13-quirks.md](13-quirks.md).
+- `$apply=groupby` with count enabled now counts all returned groups rather than only the first group.
+- `$orderby` in `$crossjoin` requests no longer fails.
+- POST responses no longer include summary field contents.
+- POST no longer rounds decimal values to six significant digits.
+- `$apply` in `$crossjoin` requests is no longer silently ignored.
+- The pre-26.1.1 `$apply` aggregate parser failure and single-field `groupby` failure were not reproduced on a live 26.1.1 server.
+
+#### Performance fixes in 26.1.1
+
+- Improved OData query performance when operating on the same table as a long-running concurrent call.
+
+#### Live-validation divergences and cautions
+
+- The documented `$apply` chain limit is three transformations, but a live 26.1.1 server accepted four- and five-operation chains. Treat three as the portable documented limit.
+- Live 26.1.1 accepted both `Prefer: maxpagesize=1` and `Prefer: odata.maxpagesize=1`, normalizing successful responses to `Preference-Applied: odata.maxpagesize=1`.
+- Display-name output is the metadata property name, not an annotation. Original names may continue to work as input aliases. A malformed residual original-name metadata property was observed; see [docs/05-metadata.md](05-metadata.md).
+
 ### Changed
 
 - Non-ASCII field names can be automatically resolved to FMFID to avoid encoding issues in `$filter`.
@@ -145,8 +180,8 @@ The URL version segment remains `v4` for all versions.
 
 ### Known issues
 
-- **`$apply` aggregate() parser bug**: `aggregate(...)` transformation expressions fail with `parse failure in URL at: ')'` (error code -1002). The `$metadata` advertises support for `aggregate` via `ApplySupportedDefaults`, but only `groupby((fields))` works in practice. See [docs/13-quirks.md](13-quirks.md) for details.
-- **Single-field `groupby` failure**: `groupby((single_field))` may fail with error 8309. Include at least two fields in the groupby clause.
+- **`$apply` aggregate() parser bug (pre-26.1.1)**: earlier 26.x observations failed with `parse failure in URL at: ')'` (error code -1002). This was not reproduced on a live 26.1.1 server. See [docs/13-quirks.md](13-quirks.md) for details.
+- **Single-field `groupby` failure (pre-26.1.1)**: earlier 26.x observations could fail with error 8309. This was not reproduced on a live 26.1.1 server.
 - **Missing `ProductVersion` annotation**: Some FMS v26 deployments do not include the `Org.OData.Core.V1.ProductVersion` annotation in `$metadata`, causing version detection to return `null`. The `ServerVersion` annotation (also v26+) may be present as an alternative. See [docs/05-metadata.md](05-metadata.md) for multi-strategy version detection.
 
 ## Future / next
@@ -198,6 +233,29 @@ These are not confirmed and should not be relied upon.
 | `/$count` suffix | No | No | No | No |
 | `$compute` | No | No | No | No |
 
+
+## Exact point-release feature matrix (26.1.1)
+
+These rows supplement the major-version matrix above. `26.0.x` means FileMaker Server 26.0.x before the 26.1.1 point release.
+
+| Feature or behavior | Kind | 26.0.x | 26.1.1+ |
+| ------------------- | ---- | ------ | ------- |
+| `$count` in `$apply` aggregate | Capability | No | Yes |
+| `$apply` transformation chaining | Capability | No | Yes (documented max: 3) |
+| Nested `$expand` | Capability | No | Yes |
+| `$count=true` inside `$expand` | Capability | No | Yes |
+| Custom field display names | Capability | No | Yes |
+| `Webhook.DeleteAll` | Capability | No | Yes |
+| Closed-database `Webhook.GetAll`/`DeleteAll` | Capability | No | Yes |
+| `Webhook.Invoke` clears `failedAttempts` | Behavior fix | No | Yes |
+| PATCH maxpagesize preference processing | Behavior fix | No | Yes (response behavior validated; writes not limited) |
+| Correct group count for grouped `$apply` | Behavior fix | No | Yes |
+| `$orderby` in `$crossjoin` | Behavior fix | No | Yes |
+| POST omits summary fields | Behavior fix | No | Yes |
+| POST decimal precision preserved | Behavior fix | No | Yes |
+| `$apply` rejection in `$crossjoin` | Behavior fix | No | Yes |
+| Concurrent same-table query performance | Performance fix | No | Improved |
+
 ## Paging
 
 FileMaker Server uses **server-driven paging** with a default page size of **10,000 records**. When a query returns more records than the page size, the response includes an `@odata.nextLink` URL at the bottom of the JSON payload for fetching the next batch.
@@ -233,7 +291,7 @@ Downstream libraries can detect the FileMaker Server version by:
    - **1d**: Same as 1c but with reversed attribute order
    - **2**: Generic fallback — any annotation term containing "Version" with a value >= 17
 3. Extracting `major.minor.patch` from the version string (ignoring build suffix, e.g. `"21.1.2.500"` -> `21.1.2`).
-4. Mapping the major version number (20, 21, 22, 26) to a feature availability matrix.
+4. Mapping the major version number (20, 21, 22, 26) to a feature availability matrix, and comparing exact `major.minor.patch` values for point-release capabilities such as the 26.1.1 additions.
 5. Returning `null` if no strategy yields a parseable version — tools should proceed with a warning, never a hard error.
 
 The `@fms-odata/spec-ts` package provides `parseServerVersion(metadataXml)` which implements this detection logic. The Python package (`fms-odata-spec`) provides the same function as `parse_server_version()`, and the PHP package (`fsans/fms-odata-spec-php`) provides it as `Metadata::parseServerVersion()`.

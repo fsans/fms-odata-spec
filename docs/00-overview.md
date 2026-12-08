@@ -88,7 +88,7 @@ This spec covers the following FileMaker Server versions:
 | Claris FileMaker 2026 | v26.x | OData 4.01 (partial) | Current (primary reference) |
 | Future / next | — | — | Reserved section |
 
-Version-specific differences are documented in [docs/12-version-deltas.md](12-version-deltas.md).
+Version-specific differences are documented in [docs/12-version-deltas.md](12-version-deltas.md). Some capabilities are introduced in exact point releases rather than major versions; FileMaker Server 26.1.1 is the first release in this spec with an explicit exact-release feature registry.
 
 ## How to read this spec
 

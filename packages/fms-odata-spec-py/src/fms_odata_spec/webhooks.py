@@ -94,6 +94,9 @@ class WebhookData:
     select: Optional[str] = None
     filter: Optional[str] = None
     max_failed_attempts: Optional[int] = None
+    #: Current consecutive failed delivery attempt count. Cleared by successful
+    #: Webhook.Invoke on FMS 26.1.1+.
+    failed_attempts: Optional[int] = None
 
     def to_odata_dict(self) -> Dict[str, object]:
         """Return the data as a dict with the original OData wire keys."""
@@ -117,13 +120,15 @@ class WebhookData:
             out["filter"] = self.filter
         if self.max_failed_attempts is not None:
             out["maxFailedAttempts"] = self.max_failed_attempts
+        if self.failed_attempts is not None:
+            out["failedAttempts"] = self.failed_attempts
         return out
 
 
 #: Webhook operation types.
 #:
 #: Note: FMS exposes ``Webhook.Delete``, not ``Webhook.Remove``.
-WebhookOperation = Literal["Add", "Delete", "Get", "GetAll", "Invoke"]
+WebhookOperation = Literal["Add", "Delete", "DeleteAll", "Get", "GetAll", "Invoke"]
 
 
 @dataclass

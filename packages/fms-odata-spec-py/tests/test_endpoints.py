@@ -161,3 +161,34 @@ def test_create_webhook_unchanged() -> None:
     assert e is not None
     assert e.method == "POST"
     assert e.path == "/{database}/Webhook.Add"
+
+
+# --- FMS 26.1.1 endpoint gates ------------------------------------------------
+
+def test_delete_all_webhooks_endpoint() -> None:
+    e = get_endpoint("deleteAllWebhooks")
+    assert e is not None
+    assert e.method == "POST"
+    assert e.path == "/{database}/Webhook.DeleteAll"
+    assert e.requires_feature_release == "webhookDeleteAll"
+    assert "$batch" in (e.notes or "")
+
+
+def test_update_records_collection_patch_endpoint() -> None:
+    e = get_endpoint("updateRecords")
+    assert e is not None
+    assert e.method == "PATCH"
+    assert e.path == "/{database}/{table}"
+    assert "PUT" in e.also_methods
+    assert "$filter" in e.query_options
+
+
+def test_exact_server_version_endpoint_gate() -> None:
+    from fms_odata_spec.endpoints import get_endpoints_for_server_version
+    from fms_odata_spec.versions import parse_version_parts
+
+    before = parse_version_parts("26.0.0")
+    exact = parse_version_parts("26.1.1")
+    assert before is not None and exact is not None
+    assert "deleteAllWebhooks" not in {e.id for e in get_endpoints_for_server_version(before)}
+    assert "deleteAllWebhooks" in {e.id for e in get_endpoints_for_server_version(exact)}

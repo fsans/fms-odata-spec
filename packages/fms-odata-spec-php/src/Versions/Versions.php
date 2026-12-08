@@ -231,4 +231,165 @@ final class Versions
 
         return null;
     }
+
+    /**
+     * Exact point-release registry keyed by canonical camelCase feature key.
+     *
+     * Keys are shared with the JSON manifest and the TypeScript/Python packages.
+     *
+     * @return array<string, FMFeatureRelease>
+     */
+    public static function featureReleases(): array
+    {
+        return [
+            'applyCount' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Supports aggregate($count as Alias) in the $apply query option.',
+                notes: 'Live validation returned the alias value plus an <alias>@type key.',
+            ),
+            'applyTransformationChaining' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Supports chained $apply transformation operations: aggregate(), groupby(), filter(), top(), and orderby().',
+                notes: 'Official documentation states a maximum of three transformations; live validation observed successful four- and five-operation chains. Treat three as the portable documented limit.',
+            ),
+            'nestedExpand' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Supports nested $expand operations one level further inside an expand clause.',
+            ),
+            'expandCount' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Supports $count=true inside $expand and returns related counts as <navigation>@count properties.',
+                notes: 'Shape confirmed by live validation.',
+            ),
+            'fieldDisplayNames' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Supports custom field display names configured with the fm_odata FileMaker Pro field option for both input and output.',
+                notes: 'Live validation shows display names are metadata Property names, response keys use display names, and original names may remain input aliases. No display-name annotation is emitted.',
+            ),
+            'webhookDeleteAll' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Adds POST /{database}/Webhook.DeleteAll to delete all webhooks defined for a database; not valid inside $batch.',
+            ),
+            'webhookClosedDatabaseAccess' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::CAPABILITY,
+                minVersion: '26.1.1',
+                summary: 'Webhook.GetAll and Webhook.DeleteAll can work when the database is closed or unavailable if credentials match the webhook creator account.',
+                notes: 'Mismatch returns error -1064. Other webhook operations require an open database.',
+            ),
+            'webhookInvokeResetsFailedAttempts' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: 'A successful Webhook.Invoke(id) clears the webhook failedAttempts counter.',
+            ),
+            'patchMaxPageSize' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: 'PATCH requests process Prefer maxpagesize and return Preference-Applied for it.',
+                notes: 'Live validation: both maxpagesize=1 and odata.maxpagesize=1 were accepted and normalized to Preference-Applied: odata.maxpagesize=1. The response was limited, but all matching records were still updated; do not use this as a write-safety limit.',
+            ),
+            'groupbyCountAllGroups' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: 'When grouped $apply results use count output, the count equals the number of groups returned rather than only the first group.',
+                notes: 'Release notes describe this as $apply=groupby with @count=true.',
+            ),
+            'crossJoinOrderBy' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: '$orderby in a $crossjoin request no longer causes the request to fail.',
+            ),
+            'postOmitsSummaryFields' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: 'POST responses no longer include summary field contents.',
+            ),
+            'postDecimalPrecision' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: 'POST requests no longer round decimal values to six significant digits.',
+            ),
+            'crossJoinApply' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::BEHAVIOR_FIX,
+                minVersion: '26.1.1',
+                summary: '$apply in $crossjoin requests is no longer silently ignored.',
+                notes: 'The $apply guide still documents restrictions for orderby() and top() before aggregation with $crossjoin.',
+            ),
+            'concurrentSameTableQueryPerformance' => new FMFeatureRelease(
+                kind: FMFeatureReleaseKind::PERFORMANCE_FIX,
+                minVersion: '26.1.1',
+                summary: 'Improved query performance when operating on the same table as a long-running concurrent OData call.',
+            ),
+        ];
+    }
+
+    /**
+     * Canonical exact point-release keys.
+     *
+     * @return list<string>
+     */
+    public static function featureReleaseKeys(): array
+    {
+        return [
+            'applyCount',
+            'applyTransformationChaining',
+            'nestedExpand',
+            'expandCount',
+            'fieldDisplayNames',
+            'webhookDeleteAll',
+            'webhookClosedDatabaseAccess',
+            'webhookInvokeResetsFailedAttempts',
+            'patchMaxPageSize',
+            'groupbyCountAllGroups',
+            'crossJoinOrderBy',
+            'postOmitsSummaryFields',
+            'postDecimalPrecision',
+            'crossJoinApply',
+            'concurrentSameTableQueryPerformance',
+        ];
+    }
+
+    /** Parse an exact major.minor.patch version string, or return null. */
+    public static function parseVersionParts(string $raw): ?FMVersionParts
+    {
+        return FMVersionParts::parse($raw);
+    }
+
+    /** Compare exact version parts, returning negative, zero, or positive. */
+    public static function compareVersionParts(FMVersionParts $a, FMVersionParts $b): int
+    {
+        return $a->compareTo($b);
+    }
+
+    /** Check whether an exact server version supports a point-release entry. */
+    public static function hasFeatureRelease(?FMVersionParts $version, string $key): bool
+    {
+        if ($version === null) {
+            return false;
+        }
+        $release = self::featureReleases()[$key] ?? null;
+        if ($release === null) {
+            return false;
+        }
+        $minimum = FMVersionParts::parse($release->minVersion);
+        if ($minimum === null) {
+            return false;
+        }
+
+        return $version->compareTo($minimum) >= 0;
+    }
+
+    /** Get the exact minimum version for a point-release entry, or null. */
+    public static function minVersionForFeatureRelease(string $key): ?string
+    {
+        $release = self::featureReleases()[$key] ?? null;
+
+        return $release?->minVersion;
+    }
+
 }
