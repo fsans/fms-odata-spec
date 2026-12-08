@@ -13,6 +13,7 @@ enum WebhookOperation: string
 {
     case ADD = 'Add';
     case DELETE = 'Delete';
+    case DELETE_ALL = 'DeleteAll';
     case GET = 'Get';
     case GET_ALL = 'GetAll';
     case INVOKE = 'Invoke';

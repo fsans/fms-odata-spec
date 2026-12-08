@@ -26,6 +26,30 @@ final class Metadata
         'INDEXES' => 'FileMaker_Indexes',
     ];
 
+
+    /** FileMaker Pro field option key used to configure an OData display name. */
+    public const FM_ODATA_DISPLAY_NAME_OPTION = 'fm_odata';
+
+    /** Exact FileMaker Server version introducing custom field display names. */
+    public const FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION = '26.1.1';
+
+    /**
+     * Canonical custom field display-name semantics validated against FMS 26.1.1.
+     *
+     * Display names become metadata Property names directly. Responses emit
+     * display names. Original field names may remain accepted as input aliases.
+     * No display-name annotation is emitted in validated 26.1.1 metadata.
+     */
+    public const FM_FIELD_DISPLAY_NAME_SEMANTICS = [
+        'optionKey' => self::FM_ODATA_DISPLAY_NAME_OPTION,
+        'introducedVersion' => self::FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION,
+        'metadataRepresentation' => 'property-name',
+        'emitsAnnotation' => false,
+        'responseProperty' => 'display-name',
+        'originalNameMayBeInputAlias' => true,
+        'unquotedNamesWithSpacesRejected' => true,
+    ];
+
     /** @var non-empty-string Regex for a three-part semver. */
     private const VERSION_RE = '/(\d+)\.(\d+)\.(\d+)/';
 

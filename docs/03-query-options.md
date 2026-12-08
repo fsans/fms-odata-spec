@@ -129,7 +129,28 @@ GET /<database>/<table>?$expand=<related-table>
 /fmi/odata/v4/ContactMgmt/Contacts?$expand=Orders
 ```
 
-### Nested expansion
+### Nested expansion and expand counts (FMS 26.1.1+)
+
+FileMaker Server 26.1.1 adds nested `$expand` operations and `$count=true` inside an expand clause. Options inside an expand clause are separated with semicolons:
+
+```
+# Include a count of related orders
+GET /Customer?$expand=Purchase($count=true)
+
+# Expand one level further and count at both levels
+GET /Customer?$expand=Purchase($expand="Product"($count=true);$count=true)
+
+# Filter and sort expanded records
+GET /Contacts?$expand=Orders($orderby=PurchaseDate;$filter=Quantity gt 5)
+```
+
+Within an `$expand` clause, FileMaker documents support for `$select`, `$apply`, `$filter`, `$orderby`, nested `$expand`, and `$count=true` on FMS 26.1.1+.
+
+Expanded record counts are returned as separate properties named `<navigation>@count`, alongside the expanded navigation property. They are not returned as `@odata.count` inside the expanded array.
+
+Older servers support only single-level expansion and do not support `$count=true` in this position.
+
+### Nested field selection
 
 `$expand` can be combined with `$select` for nested field selection:
 
@@ -161,7 +182,7 @@ GET /<database>/<table>?$count=true
 
 ## `$apply`
 
-Transforms returned records using aggregation and grouping.
+Transforms returned records using filtering, aggregation, grouping, sorting, and limiting transformations.
 
 ### Syntax
 
@@ -171,22 +192,27 @@ GET /<database>/<table>?$apply=<transformation>
 
 ### Supported transformations
 
-| Transformation | Description |
-|----------------|-------------|
-| `aggregate(<field> with <function> as <alias>)` | Aggregate a field |
-| `aggregate(<field> add <value> with <function> as <alias>)` | Aggregate with offset |
-| `groupby(("<field1>", "<field2>"))` | Group by fields |
-| `groupby(("<field>"), aggregate(...))` | Group by with aggregation |
+| Transformation | Description | Minimum version |
+| -------------- | ----------- | --------------- |
+| `aggregate(<field> with <function> as <alias>)` | Aggregate a field | FMS 22.0 |
+| `aggregate(<field> add <value> with <function> as <alias>)` | Aggregate with offset | FMS 22.0 |
+| `groupby(("<field1>", "<field2>"))` | Group by fields | FMS 22.0 |
+| `groupby(("<field>"), aggregate(...))` | Group by with aggregation | FMS 22.0 |
+| `aggregate($count as <alias>)` | Count input records or records per group | FMS 26.1.1 |
+| `filter(<expression>)` | Filter input records or grouped results in a chain | FMS 26.1.1 |
+| `orderby(<field> [asc or desc])` | Sort input records or grouped results in a chain | FMS 26.1.1 |
+| `top(<number>)` | Limit input records or grouped results in a chain | FMS 26.1.1 |
 
 ### Aggregate functions
 
 | Function | Description |
-|----------|-------------|
+| -------- | ----------- |
 | `sum` | Sum of values |
 | `min` | Minimum value |
 | `max` | Maximum value |
 | `average` | Average of values |
 | `countdistinct` | Count of distinct values |
+| `$count` | Count records; used as `aggregate($count as Alias)`, not as `<field> with count` |
 
 ### Examples
 
@@ -194,16 +220,64 @@ GET /<database>/<table>?$apply=<transformation>
 # Aggregate with sum and average
 /fmi/odata/v4/Inventory/Purchase?$apply=aggregate(Total add 1 with sum as t, Total with average as a)
 
-# Group by only
-/fmi/odata/v4/Inventory/Purchase?$apply=groupby(("Product ID", "Customer ID"))
+# Count all records (FMS 26.1.1+)
+/fmi/odata/v4/Inventory/Purchase?$apply=aggregate($count as RecordCount)
 
-# Group by with aggregation
-/fmi/odata/v4/Inventory/Purchase?$apply=groupby(("Product ID", "Customer ID"), aggregate(Total add 1 with sum as t, Total with average as a))
+# Count records per group (FMS 26.1.1+)
+/fmi/odata/v4/Inventory/Purchase?$apply=groupby(("Product ID"),aggregate($count as RecordCount))
+
+# Chain filter, group, aggregate, and post-filter (FMS 26.1.1+)
+/fmi/odata/v4/Inventory/Purchase?$apply=filter(Total gt 100)/groupby(("Product ID"),aggregate(Total with sum as ProductTotal))/filter(ProductTotal lt 200)
 ```
+
+### Transformation chaining (FMS 26.1.1+)
+
+The official FileMaker documentation states that `$apply` supports chaining **up to three transformation operations**, separated by `/`. Operations are evaluated in sequence.
+
+Supported chain positions include:
+
+- `filter()` before aggregation to restrict input records, or after aggregation to filter grouped/aggregated results by alias.
+- `orderby()` before aggregation to sort input records, or after aggregation to sort grouped/aggregated results by alias.
+- `top()` before or after aggregation. Use it with `orderby()` before aggregation to avoid non-deterministic results.
+- `orderby()` and `top()` before aggregation are not supported with `$crossjoin`.
+
+Live validation note: one FMS 26.1.1 server accepted chains containing four and five transformations even though the documented maximum is three. Treat three as the portable documented limit; see [docs/13-quirks.md](13-quirks.md).
+
+Aggregate count responses may include a type annotation key named `<alias>@type` next to the `<alias>` value.
 
 ### Version requirement
 
-`$apply` is supported in **Claris 2024+ (FileMaker Server 22.0.1+)**. Earlier versions return an error.
+Base `$apply` aggregation/grouping is supported in **Claris 2025+ (FileMaker Server 22.0+)**. `$count` aggregation and chained transformations require **FileMaker Server 26.1.1+**.
+
+## Updating multiple records with PATCH
+
+FileMaker supports collection-level PATCH requests using `$filter` criteria:
+
+```
+PATCH /fmi/odata/v4/<database>/<table>?$filter=<expression>
+Content-Type: application/json
+
+{
+  "Website": "www.example.com"
+}
+```
+
+This is distinct from single-record PATCH on `/<table>(<key>)`. The exact introduction version of collection PATCH is not established in the currently indexed documentation, but it predates FMS 26.1.1.
+
+FMS 26.1.1 adds handling for `Prefer` maxpagesize on PATCH. Both of these request spellings were accepted in live validation:
+
+```
+Prefer: maxpagesize=1
+Prefer: odata.maxpagesize=1
+```
+
+Successful responses normalized the applied preference to:
+
+```
+Preference-Applied: odata.maxpagesize=1
+```
+
+Important live behavior: in validation against FMS 26.1.1, the response contained at most the requested page size, but **all records matching the `$filter` were still updated**. Do not rely on maxpagesize as a write-safety limit. Treat it as response paging/representation behavior unless Claris documents or a future server release demonstrates otherwise.
 
 ## Combining query options
 

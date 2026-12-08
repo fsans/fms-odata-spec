@@ -9,7 +9,7 @@ final readonly class GroupByExpression
 {
     /**
      * @param list<string> $fields
-     * @param list<AggregateExpression>|null $aggregate
+     * @param list<AggregateExpression|CountAggregateExpression>|null $aggregate
      */
     public function __construct(
         public array $fields,

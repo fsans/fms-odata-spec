@@ -25,6 +25,15 @@ __all__ = [
     "has_feature",
     "has_query_option",
     "min_version_for_feature",
+    "FMVersionParts",
+    "FMFeatureReleaseKind",
+    "FMFeatureRelease",
+    "FM_FEATURE_RELEASES",
+    "FMFeatureReleaseKey",
+    "compare_version_parts",
+    "parse_version_parts",
+    "has_feature_release",
+    "min_version_for_feature_release",
 ]
 
 #: FileMaker Server version major numbers.
@@ -389,3 +398,164 @@ def min_version_for_feature(feature: str) -> Optional[FMVersionMajor]:
         if getattr(FM_VERSION_MATRIX[v].features, feature, False):
             return v
     return None
+
+
+#: Exact-release entry kind.
+FMFeatureReleaseKind = Literal["capability", "behavior-fix", "performance-fix"]
+
+
+@dataclass(frozen=True)
+class FMVersionParts:
+    """Exact version parts used for point-release feature gates."""
+
+    major: int
+    minor: int
+    patch: int
+
+
+@dataclass(frozen=True)
+class FMFeatureRelease:
+    """A capability or behavior change introduced in an exact server point release."""
+
+    kind: FMFeatureReleaseKind
+    min_version: str
+    summary: str
+    notes: Optional[str] = None
+
+
+#: Exact point-release registry. Keys are canonical camelCase strings shared
+#: with the JSON manifest and the TypeScript/PHP packages.
+FM_FEATURE_RELEASES: Dict[str, FMFeatureRelease] = {
+    'applyCount': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Supports aggregate($count as Alias) in the $apply query option.',
+        notes='Live validation returned the alias value plus an <alias>@type key.',
+    ),
+    'applyTransformationChaining': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Supports chained $apply transformation operations: aggregate(), groupby(), filter(), top(), and orderby().',
+        notes='Official documentation states a maximum of three transformations; live validation observed successful four- and five-operation chains. Treat three as the portable documented limit.',
+    ),
+    'nestedExpand': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Supports nested $expand operations one level further inside an expand clause.',
+    ),
+    'expandCount': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Supports $count=true inside $expand and returns related counts as <navigation>@count properties.',
+        notes='Shape confirmed by live validation.',
+    ),
+    'fieldDisplayNames': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Supports custom field display names configured with the fm_odata FileMaker Pro field option for both input and output.',
+        notes='Live validation shows display names are metadata Property names, response keys use display names, and original names may remain input aliases. No display-name annotation is emitted.',
+    ),
+    'webhookDeleteAll': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Adds POST /{database}/Webhook.DeleteAll to delete all webhooks defined for a database; not valid inside $batch.',
+    ),
+    'webhookClosedDatabaseAccess': FMFeatureRelease(
+        kind='capability',
+        min_version='26.1.1',
+        summary='Webhook.GetAll and Webhook.DeleteAll can work when the database is closed or unavailable if credentials match the webhook creator account.',
+        notes='Mismatch returns error -1064. Other webhook operations require an open database.',
+    ),
+    'webhookInvokeResetsFailedAttempts': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='A successful Webhook.Invoke(id) clears the webhook failedAttempts counter.',
+    ),
+    'patchMaxPageSize': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='PATCH requests process Prefer maxpagesize and return Preference-Applied for it.',
+        notes='Live validation: both maxpagesize=1 and odata.maxpagesize=1 were accepted and normalized to Preference-Applied: odata.maxpagesize=1. The response was limited, but all matching records were still updated; do not use this as a write-safety limit.',
+    ),
+    'groupbyCountAllGroups': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='When grouped $apply results use count output, the count equals the number of groups returned rather than only the first group.',
+        notes='Release notes describe this as $apply=groupby with @count=true.',
+    ),
+    'crossJoinOrderBy': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='$orderby in a $crossjoin request no longer causes the request to fail.',
+    ),
+    'postOmitsSummaryFields': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='POST responses no longer include summary field contents.',
+    ),
+    'postDecimalPrecision': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='POST requests no longer round decimal values to six significant digits.',
+    ),
+    'crossJoinApply': FMFeatureRelease(
+        kind='behavior-fix',
+        min_version='26.1.1',
+        summary='$apply in $crossjoin requests is no longer silently ignored.',
+        notes='The $apply guide still documents restrictions for orderby() and top() before aggregation with $crossjoin.',
+    ),
+    'concurrentSameTableQueryPerformance': FMFeatureRelease(
+        kind='performance-fix',
+        min_version='26.1.1',
+        summary='Improved query performance when operating on the same table as a long-running concurrent OData call.',
+    ),
+}
+
+#: Canonical exact-release keys. Python cannot express keyof-typeof over a dict;
+#: use this Literal when a closed key type is needed.
+FMFeatureReleaseKey = Literal[
+    'applyCount',
+    'applyTransformationChaining',
+    'nestedExpand',
+    'expandCount',
+    'fieldDisplayNames',
+    'webhookDeleteAll',
+    'webhookClosedDatabaseAccess',
+    'webhookInvokeResetsFailedAttempts',
+    'patchMaxPageSize',
+    'groupbyCountAllGroups',
+    'crossJoinOrderBy',
+    'postOmitsSummaryFields',
+    'postDecimalPrecision',
+    'crossJoinApply',
+    'concurrentSameTableQueryPerformance',
+]
+
+
+def compare_version_parts(a: FMVersionParts, b: FMVersionParts) -> int:
+    """Compare exact version parts, returning negative, zero, or positive."""
+    return (a.major - b.major) or (a.minor - b.minor) or (a.patch - b.patch)
+
+
+def parse_version_parts(raw: str) -> Optional[FMVersionParts]:
+    """Parse an exact ``major.minor.patch`` version string, or return ``None``."""
+    parts = raw.strip().split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    return FMVersionParts(major=int(parts[0]), minor=int(parts[1]), patch=int(parts[2]))
+
+
+def has_feature_release(version: Optional[FMVersionParts], key: FMFeatureReleaseKey) -> bool:
+    """Check whether an exact server version supports a point-release entry."""
+    if version is None:
+        return False
+    release = FM_FEATURE_RELEASES[key]
+    minimum = parse_version_parts(release.min_version)
+    if minimum is None:
+        return False
+    return compare_version_parts(version, minimum) >= 0
+
+
+def min_version_for_feature_release(key: FMFeatureReleaseKey) -> str:
+    """Get the exact minimum version for a point-release entry."""
+    return FM_FEATURE_RELEASES[key].min_version

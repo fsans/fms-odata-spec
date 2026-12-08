@@ -119,4 +119,24 @@ final class WebhooksTest extends TestCase
 
         self::assertSame(11, $result->webhookId);
     }
+
+    public function testWebhookDeleteAllOperation(): void
+    {
+        self::assertSame('/DB/Webhook.DeleteAll', Webhooks::path('DB', WebhookOperation::DELETE_ALL));
+    }
+
+    public function testWebhookDataFailedAttemptsRoundtrip(): void
+    {
+        $data = new WebhookData('u', 't', failedAttempts: 3);
+
+        self::assertSame(3, $data->toODataArray()['failedAttempts']);
+    }
+
+    public function testCreateParamsDoNotEmitFailedAttempts(): void
+    {
+        $params = new WebhookCreateParams('u', 't');
+
+        self::assertArrayNotHasKey('failedAttempts', $params->toODataArray());
+    }
+
 }

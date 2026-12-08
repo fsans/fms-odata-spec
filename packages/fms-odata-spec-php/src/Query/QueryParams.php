@@ -13,7 +13,7 @@ final readonly class QueryParams
      * @param list<OrderByClause>|null $orderby
      * @param ?int $top
      * @param ?int $skip
-     * @param string|list<string>|null $expand
+     * @param string|list<string>|null $expand Raw expand clause(s). Typed object-model expand clauses are represented by ExpandClause.
      * @param ?bool $count
      * @param ?string $apply
      */

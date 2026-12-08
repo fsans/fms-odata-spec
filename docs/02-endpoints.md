@@ -157,6 +157,20 @@ Notes:
 | Body | JSON object with fields to update |
 | Response | Updated record entity (if `Prefer: return=representation`) |
 
+
+### Update multiple records
+
+| Property | Value |
+|----------|-------|
+| Method | `PATCH` (or `PUT`) |
+| URL | `/<database>/<table>?$filter=<expression>` |
+| Auth | Required |
+| Content-Type | `application/json` |
+| Body | JSON object with fields to update |
+| Response | Updated records (representation depends on `Prefer` headers) |
+
+Collection-level PATCH updates every record matching the filter. FMS 26.1.1 processes `Prefer` maxpagesize for the response, but live validation found that it did not limit the number of records written. See [docs/03-query-options.md](03-query-options.md) and [docs/13-quirks.md](13-quirks.md).
+
 ### Delete a record
 
 | Property | Value |
@@ -264,7 +278,7 @@ See [docs/07-containers.md](07-containers.md) for full details.
 | Property | Value |
 |----------|-------|
 | Method | `PATCH` (or `PUT`) |
-| URL | `/<database>/FileMaker_Tables('<table-name>')` |
+| URL | `/<database>/FileMaker_Tables/<table-name>` |
 | Body | `{"fields": [...]}` |
 
 ### Delete a table
@@ -272,28 +286,28 @@ See [docs/07-containers.md](07-containers.md) for full details.
 | Property | Value |
 |----------|-------|
 | Method | `DELETE` |
-| URL | `/<database>/FileMaker_Tables('<table-name>')` |
+| URL | `/<database>/FileMaker_Tables/<table-name>` |
 
 ### Delete a field
 
 | Property | Value |
 |----------|-------|
 | Method | `DELETE` |
-| URL | `/<database>/FileMaker_Tables('<table-name>')/<field-name>` |
+| URL | `/<database>/FileMaker_Tables/<table-name>/<field-name>` |
 
 ### Create a field index
 
 | Property | Value |
 |----------|-------|
 | Method | `POST` |
-| URL | `/<database>/FileMaker_Indexes` |
+| URL | `/<database>/FileMaker_Indexes/<table-name>` |
 
 ### Delete an index
 
 | Property | Value |
 |----------|-------|
 | Method | `DELETE` |
-| URL | `/<database>/FileMaker_Indexes('<index-name>')` |
+| URL | `/<database>/FileMaker_Indexes/<table-name>/<field-name>` |
 
 See [docs/10-schema-modification.md](10-schema-modification.md) for field types and properties.
 
@@ -313,20 +327,31 @@ See [docs/10-schema-modification.md](10-schema-modification.md) for field types 
 | Property | Value |
 |----------|-------|
 | Method | `POST` |
-| URL | `/<database>/Webhook.Remove` |
+| URL | `/<database>/Webhook.Delete(<webhookId>)` |
+
+FMS exposes `Webhook.Delete`, not `Webhook.Remove`.
+
+### Delete all webhooks (FMS 26.1.1+)
+
+| Property | Value |
+|----------|-------|
+| Method | `POST` |
+| URL | `/<database>/Webhook.DeleteAll` |
+
+Cannot be used inside `$batch`.
 
 ### Get specified webhook data
 
 | Property | Value |
 |----------|-------|
-| Method | `POST` |
-| URL | `/<database>/Webhook.Get` |
+| Method | `GET` |
+| URL | `/<database>/Webhook.Get(<webhookId>)` |
 
 ### Get all webhooks
 
 | Property | Value |
 |----------|-------|
-| Method | `POST` |
+| Method | `GET` |
 | URL | `/<database>/Webhook.GetAll` |
 
 ### Invoke a webhook
@@ -334,6 +359,8 @@ See [docs/10-schema-modification.md](10-schema-modification.md) for field types 
 | Property | Value |
 |----------|-------|
 | Method | `POST` |
-| URL | `/<database>/Webhook.Invoke` |
+| URL | `/<database>/Webhook.Invoke(<webhookId>)` |
+| Content-Type | `application/json` |
+| Body | `{"rowIDs": [...]}` |
 
 See [docs/09-webhooks.md](09-webhooks.md) for full details.

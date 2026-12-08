@@ -5,6 +5,41 @@ All notable changes to this package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-08
+
+### Added
+
+- Exact point-release feature registry for FileMaker Server 26.1.1:
+  `FMVersionParts`, `FMFeatureRelease`, `FMFeatureReleaseKind`,
+  `Versions::featureReleases()`, `Versions::featureReleaseKeys()`,
+  `Versions::parseVersionParts()`, `Versions::compareVersionParts()`,
+  `Versions::hasFeatureRelease()`, and
+  `Versions::minVersionForFeatureRelease()`.
+- `$apply` count and transformation-chain object models:
+  `CountAggregateExpression`, `ApplyFilterTransformation`,
+  `ApplyOrderByTransformation`, and `ApplyTopTransformation`.
+- Recursive typed expand object models `ExpandClause` and `ExpandOptions`.
+- Endpoint entries for collection PATCH (`updateRecords`) and
+  `POST /{database}/Webhook.DeleteAll`, plus exact-version endpoint filtering
+  with `Endpoints::forServerVersion()` and endpoint metadata fields
+  `requiresFeatureRelease` and `notes`.
+- `WebhookOperation::DELETE_ALL` support and optional `failedAttempts`
+  webhook response field.
+- Custom field display-name constants and semantics for the FileMaker Pro
+  `fm_odata` field option.
+
+### Notes
+
+- FileMaker Server 26.1.1 accepts both `Prefer: maxpagesize` and
+  `Prefer: odata.maxpagesize` on PATCH, but live validation confirmed the page
+  size limits returned records only, not the number of records actually
+  updated. The package documents this as a behavior caveat rather than a write
+  safety mechanism.
+- Official documentation states a maximum of three chained `$apply`
+  transformations. Live 26.1.1 validation accepted longer chains, but the
+  documented three-operation limit remains the portable interoperability
+  contract.
+
 ## [2.0.1] - 2026-07-10
 
 ### Added

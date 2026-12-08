@@ -45,13 +45,15 @@ export interface WebhookData {
   select?: string;
   filter?: string;
   maxFailedAttempts?: number;
+  /** Current consecutive failed delivery attempt count. Cleared by successful Webhook.Invoke on FMS 26.1.1+. */
+  failedAttempts?: number;
 }
 
 /** Webhook operation types.
  *
  * Note: FMS exposes `Webhook.Delete`, not `Webhook.Remove`.
  */
-export type WebhookOperation = 'Add' | 'Delete' | 'Get' | 'GetAll' | 'Invoke';
+export type WebhookOperation = 'Add' | 'Delete' | 'DeleteAll' | 'Get' | 'GetAll' | 'Invoke';
 
 /** Body for `Webhook.Invoke({id})`.
  *
@@ -74,7 +76,8 @@ export interface WebhookCreateResult {
  *
  * When `id` is provided, it is appended as an OData function argument, e.g.
  * `Webhook.Get(1)`. When omitted, the bare operation path is returned, e.g.
- * `Webhook.GetAll`.
+ * `Webhook.GetAll` or `Webhook.DeleteAll`. `Webhook.DeleteAll` (FMS 26.1.1+)
+ * is a no-id POST operation and cannot be used inside `$batch`.
  */
 export function webhookPath(
   database: string,

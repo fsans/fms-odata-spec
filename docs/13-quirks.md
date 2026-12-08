@@ -176,17 +176,19 @@ There is no top-level `scriptError` field — the error code lives inside `scrip
 
 **Workaround**: Limit URLs to 2,000 characters for cross-platform safety. For very complex filters, consider using batch requests or server-side scripts.
 
-## `$apply` aggregate() parser bug (Claris 2026)
+## `$apply` aggregate() parser bug (pre-26.1.1)
 
-**Behavior**: On FileMaker Server 2026 (v26), the `$apply` parser fails to parse `aggregate(...)` transformation expressions, returning:
+**Behavior**: Early FileMaker Server 2026 (26.0.x) observations failed to parse `aggregate(...)` transformation expressions, returning:
 
 ```json
 {"error": {"code": "-1002", "message": "Error: parse failure in URL at: ')'"}}
 ```
 
-This occurs regardless of URL encoding for parentheses or the specific aggregation function used (`sum`, `countdistinct`, etc.). The `$metadata` document advertises support for both `aggregate` and `groupby` transformations via the `Org.OData.Aggregation.V1.ApplySupportedDefaults` annotation, but only `groupby` works in practice.
+The `$metadata` document advertised support for both `aggregate` and `groupby` transformations via the `Org.OData.Aggregation.V1.ApplySupportedDefaults` annotation, but only `groupby` worked in those observations.
 
-**Workaround**: Use `groupby((fields))` without aggregation instead of `aggregate(...)`. For counting records, use `$count=true` instead of `aggregate($count as total)`. This bug may be fixed in a future FMS point release.
+**26.1.1 status**: this failure was not reproduced on a live FileMaker Server 26.1.1 server. `aggregate($count as RecordCount)`, grouped aggregation, and chained transformations returned successful responses.
+
+**Workaround on affected pre-26.1.1 servers**: use `groupby((fields))` without aggregation instead of `aggregate(...)`. For counting records, use `$count=true` instead of `aggregate($count as total)`.
 
 ## Parentheses must not be percent-encoded in `$apply`
 
@@ -199,12 +201,121 @@ This occurs regardless of URL encoding for parentheses or the specific aggregati
 // Right:  $apply=groupby((first_name,last_name))
 ```
 
-## Single-field `groupby` may fail on FMS v26
+## Single-field `groupby` may fail on pre-26.1.1 FMS v26
 
-**Behavior**: On FileMaker Server 2026 (v26), `groupby((single_field))` with only one grouping field may fail with:
+**Behavior**: On early FileMaker Server 2026 (26.0.x), `groupby((single_field))` with only one grouping field could fail with:
 
 ```json
 {"error": {"code": "8309", "message": "All non-aggregated field references must be in the groupby clause."}}
 ```
 
-**Workaround**: Include at least two fields in the `groupby` clause: `groupby((field1, field2))`. If only one grouping dimension is needed, add a second constant or redundant field.
+**26.1.1 status**: this failure was not reproduced on a live FileMaker Server 26.1.1 server.
+
+**Workaround on affected pre-26.1.1 servers**: include at least two fields in the `groupby` clause: `groupby((field1, field2))`.
+
+## `id` field cannot be used in `$filter` comparison operators
+
+**Behavior**: FileMaker's OData parser rejects ALL comparison operators (`eq`, `gt`, `lt`, `ge`, `le`, `ne`) when the left-hand side is the reserved internal `id` field. The error is:
+
+```json
+{"error": {"code": "-1002", "message": "Error: syntax error in URL at: ' eq '"}}
+```
+
+(or `gt`, `lt`, etc. depending on the operator). This affects every table — the `id` field is a reserved internal FileMaker record identifier and cannot be filtered on. String functions like `contains(id, '...')` also fail with a parse error.
+
+This is NOT a URL encoding issue: spaces inside string literals (e.g. `company eq 'Digital Dreams'`) work correctly with `%20` encoding. The limitation is specific to the `id` field.
+
+**What DOES work**: Filtering on any other field works correctly, including:
+- String values with spaces: `company eq 'Digital Dreams'`
+- Numeric fields: `row_id eq 1`, `update_unix_time gt 0`
+- String functions: `contains(company, 'Digital')`, `startswith(company, 'Digital')`
+- Compound filters on non-`id` fields: `company eq 'Digital Dreams' and row_id gt 5`
+
+**Workaround**: Use `row_id`, `uuid`, or any business field instead of `id` for filtering. To retrieve a record by its internal `id`, use a direct GET request to the entity key URL (`GET /Contacts(3275,...)`) rather than a `$filter` expression.
+
+**Observed on**: FileMaker Server 2026 (v26), likely all versions. Verified via `fms-odata-mcp` live testing against the `Contacts` database.
+
+## `$batch` POST returns 204 No Content for creates
+
+**Behavior**: When creating records via OData `$batch` (multipart/mixed), FileMaker returns `HTTP 204 No Content` for each successful POST sub-request within the changeset, with the header `Preference-Applied: return=minimal`. The created record data (including the new record ID) is NOT returned in the batch response.
+
+Adding `Prefer: return=representation` — either at the batch level or inside individual sub-requests — does not change this behavior. FileMaker always returns `204` for batch POSTs.
+
+This differs from standard OData `$batch` behavior, where POST sub-requests in a changeset should return `201 Created` with the created entity body (or at minimum, a `Location` header pointing to the new resource).
+
+**Workaround**: When using `$batch` for creates, the response only indicates success/failure per record — not the created record IDs or data. If you need the created records back (e.g., to know the assigned IDs), use individual (non-batch) POST requests in parallel instead. The `parallel` strategy returns full created records with IDs.
+
+**Observed on**: FileMaker Server 2026 (v26). Verified via `fms-odata-mcp` batch operations live testing.
+
+## `$apply` chain length divergence in FMS 26.1.1
+
+**Documented behavior**: the FileMaker OData guide states that `$apply` supports chaining up to three transformation operations separated by `/`.
+
+**Observed behavior**: a live FileMaker Server 26.1.1 server accepted valid four- and five-operation chains and returned HTTP 200.
+
+**Workaround/guidance**: treat three operations as the portable documented maximum. Do not rely on longer chains unless Claris updates the documentation or downstream code feature-detects the exact server behavior.
+
+## PATCH maxpagesize does not limit writes in observed FMS 26.1.1
+
+**Documented release-note behavior**: FMS 26.1.1 PATCH requests support `Prefer: maxpagesize` and return `Preference-Applied: maxpagesize`.
+
+**Observed behavior**: live validation against FMS 26.1.1 found:
+
+- Both `Prefer: maxpagesize=1` and `Prefer: odata.maxpagesize=1` were accepted.
+- Successful responses returned `Preference-Applied: odata.maxpagesize=1`.
+- A two-record filtered PATCH with page size 1 returned only one record in the response body.
+- Both matching records were still modified in the database.
+- No `@odata.nextLink` was returned in the one-record PATCH response.
+- `$top=1` on collection PATCH did not limit the number of records updated either.
+
+**Workaround/guidance**: never use maxpagesize or `$top` as a write-safety limit. Make the `$filter` itself precisely identify only the records that may be modified. Treat maxpagesize on PATCH as response-size behavior unless future Claris documentation or server behavior proves otherwise.
+
+## Custom display names become metadata property names
+
+**Behavior**: on FMS 26.1.1+, an `fm_odata` custom display name is emitted directly as the `$metadata` property name. There is no separate annotation that says "this is a display name" or maps the display name back to the original field name.
+
+**Observed behavior**:
+
+- Responses use the display-name key.
+- Original names may still be accepted as input aliases in `$select`, `$filter`, and `$orderby`.
+- Display names containing spaces must be double-quoted in query expressions.
+- In one validation database, a renamed field produced both a valid FieldID-bearing display-name property and a residual original-name property with an incomplete `Type` and no FieldID annotation.
+
+**Workaround/guidance**: use the FieldID/FMFID annotation as the canonical identity. Treat original-name compatibility entries without complete metadata as non-canonical. Quote display names in query syntax or use FMFID instead.
+
+## Nested expand counts use `<navigation>@count` keys
+
+**Behavior**: `$count=true` inside `$expand` returns a sibling property named `<navigation>@count` next to the expanded navigation property. It is not emitted as `@odata.count` inside the expanded array.
+
+**Example shape**:
+
+```json
+{
+  "email@count": 2,
+  "email": [
+    { "address": "..." }
+  ]
+}
+```
+
+**Workaround/guidance**: downstream parsers must preserve `@` in dynamically generated response keys and should not assume count metadata only appears as `@odata.count`.
+
+## `$apply` count aliases may include `<alias>@type` keys
+
+**Behavior**: `aggregate($count as RecordCount)` responses on FMS 26.1.1 include a `RecordCount@type` key alongside `RecordCount` in observed JSON responses.
+
+**Workaround/guidance**: parsers should tolerate metadata-like keys ending in `@type` and should not treat them as business fields.
+
+## `@odata.nextLink` pagination
+
+**Behavior**: FileMaker Server emits `@odata.nextLink` in query responses when the result set exceeds the page size. The default page size is 10,000 records. The next link contains a `$skip` token for the next page.
+
+Key observations:
+- The next link URL is absolute (includes the full `https://host/fmi/odata/v4/...` path).
+- When no `@odata.nextLink` is present (e.g., when the result set fits in one page), clients must fall back to manual `$skip`-based pagination if more records are needed.
+- The `$skip` value in the next link is cumulative (not relative to the current page).
+- `$top` controls the page size. If `$top` is not specified, the server defaults to 10,000.
+
+**Workaround**: Pagination helpers should follow `@odata.nextLink` when present, and fall back to incrementing `$skip` by the page size when no next link is provided. Always cap the total records fetched to prevent excessive memory usage on large tables.
+
+**Observed on**: FileMaker Server 2026 (v26). Verified via `fms-odata-mcp` `query_all_records` pagination helper live testing with the `Contacts` database.

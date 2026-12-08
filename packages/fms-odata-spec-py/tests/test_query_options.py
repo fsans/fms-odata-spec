@@ -158,3 +158,41 @@ def test_format_literal_datetime_negative_tz_with_micros() -> None:
 def test_format_literal_datetime_negative_tz_no_micros() -> None:
     dt = datetime(2026, 6, 30, 12, 34, 56, tzinfo=timezone(timedelta(hours=-5)))
     assert format_literal(dt) == "2026-06-30T12:34:56-05:00"
+
+
+# --- FMS 26.1.1 $apply and expand object models -------------------------------
+
+def test_count_aggregate_expression() -> None:
+    from fms_odata_spec.query_options import CountAggregateExpression
+
+    c = CountAggregateExpression(function="$count", alias="RecordCount")
+    assert c.alias == "RecordCount"
+    assert c.function == "$count"
+
+
+def test_chain_transformations_construct() -> None:
+    from fms_odata_spec.query_options import (
+        APPLY_DOCUMENTED_MAX_TRANSFORMATIONS,
+        ApplyFilterTransformation,
+        ApplyOrderByTransformation,
+        ApplyTopTransformation,
+    )
+
+    f = ApplyFilterTransformation(type="filter", filter="Total gt 100")
+    o = ApplyOrderByTransformation(type="orderby", orderby=[OrderByClause(field="Total", direction="desc")])
+    t = ApplyTopTransformation(type="top", count=5)
+    assert (f.type, o.type, t.type) == ("filter", "orderby", "top")
+    assert APPLY_DOCUMENTED_MAX_TRANSFORMATIONS == 3
+
+
+def test_recursive_expand_clause() -> None:
+    from fms_odata_spec.query_options import ExpandClause, ExpandOptions
+
+    leaf = ExpandClause(navigation_property="grandchildren")
+    child = ExpandClause(
+        navigation_property="children",
+        options=ExpandOptions(count=True, expand=[leaf], orderby=[OrderByClause(field="name")]),
+    )
+    assert child.options is not None
+    assert child.options.count is True
+    assert child.options.expand == [leaf]

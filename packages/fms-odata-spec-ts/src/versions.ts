@@ -248,3 +248,152 @@ export function minVersionForFeature(feature: keyof FMFeatureFlags): FMVersionMa
   }
   return null;
 }
+
+
+/** Exact version parts used for point-release feature gates. */
+export interface FMVersionParts {
+  major: number;
+  minor: number;
+  patch: number;
+}
+
+/** Exact-release entry kind. */
+export type FMFeatureReleaseKind = 'capability' | 'behavior-fix' | 'performance-fix';
+
+/** A capability or behavior change introduced in an exact FileMaker Server point release. */
+export interface FMFeatureRelease {
+  /** Whether this entry is a new capability, a behavior fix, or a performance fix. */
+  kind: FMFeatureReleaseKind;
+  /** Minimum exact server version, in major.minor.patch form. */
+  minVersion: string;
+  /** Short machine/human-readable summary. */
+  summary: string;
+  /** Additional validation or implementation notes. */
+  notes?: string;
+}
+
+/**
+ * Exact point-release registry.
+ *
+ * This supplements FM_VERSION_MATRIX, which remains major-version based for
+ * backward compatibility. Keys are canonical across the JSON manifest and all
+ * language packages.
+ */
+export const FM_FEATURE_RELEASES = {
+  applyCount: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Supports aggregate($count as Alias) in the $apply query option.',
+    notes: 'Live validation returned the alias value plus an <alias>@type key.',
+  },
+  applyTransformationChaining: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Supports chained $apply transformation operations: aggregate(), groupby(), filter(), top(), and orderby().',
+    notes: 'Official documentation states a maximum of three transformations; live validation observed successful four- and five-operation chains. Treat three as the portable documented limit.',
+  },
+  nestedExpand: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Supports nested $expand operations one level further inside an expand clause.',
+  },
+  expandCount: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Supports $count=true inside $expand and returns related counts as <navigation>@count properties.',
+    notes: 'Shape confirmed by live validation.',
+  },
+  fieldDisplayNames: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Supports custom field display names configured with the fm_odata FileMaker Pro field option for both input and output.',
+    notes: 'Live validation shows display names are metadata Property names, response keys use display names, and original names may remain input aliases. No display-name annotation is emitted.',
+  },
+  webhookDeleteAll: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Adds POST /{database}/Webhook.DeleteAll to delete all webhooks defined for a database; not valid inside $batch.',
+  },
+  webhookClosedDatabaseAccess: {
+    kind: 'capability',
+    minVersion: '26.1.1',
+    summary: 'Webhook.GetAll and Webhook.DeleteAll can work when the database is closed or unavailable if credentials match the webhook creator account.',
+    notes: 'Mismatch returns error -1064. Other webhook operations require an open database.',
+  },
+  webhookInvokeResetsFailedAttempts: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: 'A successful Webhook.Invoke(id) clears the webhook failedAttempts counter.',
+  },
+  patchMaxPageSize: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: 'PATCH requests process Prefer maxpagesize and return Preference-Applied for it.',
+    notes: 'Live validation: both maxpagesize=1 and odata.maxpagesize=1 were accepted and normalized to Preference-Applied: odata.maxpagesize=1. The response was limited, but all matching records were still updated; do not use this as a write-safety limit.',
+  },
+  groupbyCountAllGroups: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: 'When grouped $apply results use count output, the count equals the number of groups returned rather than only the first group.',
+    notes: 'Release notes describe this as $apply=groupby with @count=true.',
+  },
+  crossJoinOrderBy: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: '$orderby in a $crossjoin request no longer causes the request to fail.',
+  },
+  postOmitsSummaryFields: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: 'POST responses no longer include summary field contents.',
+  },
+  postDecimalPrecision: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: 'POST requests no longer round decimal values to six significant digits.',
+  },
+  crossJoinApply: {
+    kind: 'behavior-fix',
+    minVersion: '26.1.1',
+    summary: '$apply in $crossjoin requests is no longer silently ignored.',
+    notes: 'The $apply guide still documents restrictions for orderby() and top() before aggregation with $crossjoin.',
+  },
+  concurrentSameTableQueryPerformance: {
+    kind: 'performance-fix',
+    minVersion: '26.1.1',
+    summary: 'Improved query performance when operating on the same table as a long-running concurrent OData call.',
+  },
+} as const satisfies Record<string, FMFeatureRelease>;
+
+/** Canonical exact-release keys. */
+export type FMFeatureReleaseKey = keyof typeof FM_FEATURE_RELEASES;
+
+/** Compare exact version parts. Returns negative, zero, or positive like a comparator. */
+export function compareVersionParts(a: FMVersionParts, b: FMVersionParts): number {
+  return (a.major - b.major) || (a.minor - b.minor) || (a.patch - b.patch);
+}
+
+/** Parse an exact major.minor.patch version string. Returns null when invalid. */
+export function parseVersionParts(raw: string): FMVersionParts | null {
+  const m = raw.trim().match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return null;
+  return {
+    major: parseInt(m[1]!, 10),
+    minor: parseInt(m[2]!, 10),
+    patch: parseInt(m[3]!, 10),
+  };
+}
+
+/** Check whether an exact server version supports a point-release entry. */
+export function hasFeatureRelease(version: FMVersionParts | null | undefined, key: FMFeatureReleaseKey): boolean {
+  if (!version) return false;
+  const release = FM_FEATURE_RELEASES[key];
+  const min = parseVersionParts(release.minVersion);
+  if (!min) return false;
+  return compareVersionParts(version, min) >= 0;
+}
+
+/** Get the exact minimum version for a point-release entry. */
+export function minVersionForFeatureRelease(key: FMFeatureReleaseKey): string {
+  return FM_FEATURE_RELEASES[key].minVersion;
+}

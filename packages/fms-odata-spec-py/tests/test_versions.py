@@ -120,3 +120,52 @@ def test_feature_flags_is_frozen() -> None:
     flags = FM_VERSION_MATRIX["20"].features
     with pytest.raises(Exception):
         flags.webhooks = True  # type: ignore[misc]
+
+
+# --- Exact point-release feature registry (FMS 26.1.1) ----------------------
+
+def test_feature_release_registry_has_canonical_keys() -> None:
+    from fms_odata_spec.versions import FM_FEATURE_RELEASES
+
+    assert len(FM_FEATURE_RELEASES) == 15
+    assert FM_FEATURE_RELEASES["applyCount"].min_version == "26.1.1"
+    assert FM_FEATURE_RELEASES["applyCount"].kind == "capability"
+    assert FM_FEATURE_RELEASES["postDecimalPrecision"].kind == "behavior-fix"
+    assert FM_FEATURE_RELEASES["concurrentSameTableQueryPerformance"].kind == "performance-fix"
+
+
+def test_parse_version_parts() -> None:
+    from fms_odata_spec.versions import parse_version_parts
+
+    v = parse_version_parts("26.1.1")
+    assert v is not None
+    assert (v.major, v.minor, v.patch) == (26, 1, 1)
+    assert parse_version_parts("26.1") is None
+    assert parse_version_parts("26.x.1") is None
+
+
+def test_compare_version_parts() -> None:
+    from fms_odata_spec.versions import compare_version_parts, parse_version_parts
+
+    a = parse_version_parts("26.0.0")
+    b = parse_version_parts("26.1.1")
+    assert a is not None and b is not None
+    assert compare_version_parts(a, b) < 0
+    assert compare_version_parts(b, a) > 0
+    assert compare_version_parts(b, b) == 0
+
+
+def test_has_feature_release_exact_gate() -> None:
+    from fms_odata_spec.versions import has_feature_release, parse_version_parts
+
+    assert has_feature_release(parse_version_parts("26.0.0"), "applyCount") is False
+    assert has_feature_release(parse_version_parts("26.1.0"), "applyCount") is False
+    assert has_feature_release(parse_version_parts("26.1.1"), "applyCount") is True
+    assert has_feature_release(parse_version_parts("27.0.0"), "applyCount") is True
+    assert has_feature_release(None, "applyCount") is False
+
+
+def test_min_version_for_feature_release() -> None:
+    from fms_odata_spec.versions import min_version_for_feature_release
+
+    assert min_version_for_feature_release("webhookDeleteAll") == "26.1.1"

@@ -210,4 +210,14 @@ final class MetadataTest extends TestCase
         self::assertSame('<xml/>', $metadata->raw);
         self::assertNull($metadata->productVersion);
     }
+
+    public function testDisplayNameConstants(): void
+    {
+        self::assertSame('fm_odata', Metadata::FM_ODATA_DISPLAY_NAME_OPTION);
+        self::assertSame('26.1.1', Metadata::FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION);
+        self::assertSame('property-name', Metadata::FM_FIELD_DISPLAY_NAME_SEMANTICS['metadataRepresentation']);
+        self::assertSame(false, Metadata::FM_FIELD_DISPLAY_NAME_SEMANTICS['emitsAnnotation']);
+        self::assertSame(true, Metadata::FM_FIELD_DISPLAY_NAME_SEMANTICS['originalNameMayBeInputAlias']);
+    }
+
 }

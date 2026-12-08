@@ -9,6 +9,35 @@ This package mirrors `@fms-odata/spec-ts` and is versioned independently; the
 2.0.1 release ships the same DDL/webhook corrections as the TypeScript
 package.
 
+## [2.1.0] - 2026-12-08
+
+### Added
+
+- Exact point-release feature registry for FileMaker Server 26.1.1:
+  `FM_FEATURE_RELEASES`, `FMVersionParts`, `parse_version_parts`,
+  `compare_version_parts`, `has_feature_release`, and
+  `min_version_for_feature_release`.
+- `$apply` count and transformation-chain object models:
+  `CountAggregateExpression`, `ApplyFilterTransformation`,
+  `ApplyOrderByTransformation`, `ApplyTopTransformation`, and
+  `APPLY_DOCUMENTED_MAX_TRANSFORMATIONS`.
+- Recursive typed expand object models `ExpandClause` and `ExpandOptions`.
+- Endpoint entries for collection PATCH (`updateRecords`) and
+  `POST /{database}/Webhook.DeleteAll`, plus exact-version endpoint filtering
+  with `get_endpoints_for_server_version`.
+- `DeleteAll` webhook operation support and optional `failedAttempts` webhook
+  response field.
+- Custom field display-name constants and semantics for the FileMaker Pro
+  `fm_odata` field option.
+
+### Notes
+
+- FileMaker Server 26.1.1 accepts both `Prefer: maxpagesize` and
+  `Prefer: odata.maxpagesize` on PATCH, but live validation confirmed the page
+  size limits returned records only, not the number of records actually
+  updated. The package documents this as a behavior caveat rather than a write
+  safety mechanism.
+
 ## [2.0.1] - 2026-07-02
 
 ### Fixed

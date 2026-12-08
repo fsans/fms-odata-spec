@@ -25,8 +25,16 @@ __all__ = [
     "OrderByClause",
     "AggregateFunction",
     "AggregateExpression",
+    "CountAggregateExpression",
+    "ApplyAggregateExpression",
     "GroupByExpression",
+    "ApplyFilterTransformation",
+    "ApplyOrderByTransformation",
+    "ApplyTopTransformation",
     "ApplyTransformation",
+    "APPLY_DOCUMENTED_MAX_TRANSFORMATIONS",
+    "ExpandOptions",
+    "ExpandClause",
     "QueryParams",
     "ODataCollection",
     "ODataEntity",
@@ -92,7 +100,7 @@ class OrderByClause:
 
 @dataclass
 class AggregateExpression:
-    """$apply aggregate expression."""
+    """$apply aggregate expression for a field aggregation."""
 
     field: str
     function: AggregateFunction
@@ -102,11 +110,28 @@ class AggregateExpression:
 
 
 @dataclass
+class CountAggregateExpression:
+    """$apply record-count aggregate expression (FMS 26.1.1+).
+
+    This is intentionally separate from :class:`AggregateExpression`:
+    ``$count`` does not aggregate a field, and ``<field> with count`` is not
+    valid FileMaker syntax.
+    """
+
+    function: Literal["$count"]
+    alias: str
+
+
+#: Any expression valid inside an aggregate() transformation.
+ApplyAggregateExpression = Union[AggregateExpression, CountAggregateExpression]
+
+
+@dataclass
 class GroupByExpression:
     """$apply groupby expression."""
 
     fields: List[str]
-    aggregate: Optional[List[AggregateExpression]] = None
+    aggregate: Optional[List[ApplyAggregateExpression]] = None
 
 
 @dataclass
@@ -114,7 +139,7 @@ class AggregateTransformation:
     """$apply aggregate transformation."""
 
     type: Literal["aggregate"]
-    expressions: List[AggregateExpression]
+    expressions: List[ApplyAggregateExpression]
 
 
 @dataclass
@@ -125,9 +150,68 @@ class GroupByTransformation:
     expression: GroupByExpression
 
 
-#: $apply transformation (either aggregate-only or groupby with optional aggregate),
-#: discriminated by the ``type`` Literal field.
-ApplyTransformation = Union[AggregateTransformation, GroupByTransformation]
+@dataclass
+class ApplyFilterTransformation:
+    """$apply filter transformation (FMS 26.1.1+)."""
+
+    type: Literal["filter"]
+    #: OData boolean filter expression. May reference input fields or aggregate
+    #: aliases depending on chain position.
+    filter: str
+
+
+@dataclass
+class ApplyOrderByTransformation:
+    """$apply orderby transformation (FMS 26.1.1+)."""
+
+    type: Literal["orderby"]
+    orderby: List[OrderByClause]
+
+
+@dataclass
+class ApplyTopTransformation:
+    """$apply top transformation (FMS 26.1.1+)."""
+
+    type: Literal["top"]
+    count: int
+
+
+#: $apply transformation, discriminated by the ``type`` Literal field.
+#: Aggregate/groupby are available from FMS 22+; filter/orderby/top chain
+#: transformations require FMS 26.1.1+.
+ApplyTransformation = Union[
+    AggregateTransformation,
+    GroupByTransformation,
+    ApplyFilterTransformation,
+    ApplyOrderByTransformation,
+    ApplyTopTransformation,
+]
+
+#: Documented maximum number of chained transformations in one $apply value.
+APPLY_DOCUMENTED_MAX_TRANSFORMATIONS = 3
+
+
+@dataclass
+class ExpandOptions:
+    """Options valid inside a typed expand clause.
+
+    Nested expand and expand counts require FMS 26.1.1+.
+    """
+
+    select: Optional[List[str]] = None
+    filter: Optional[str] = None
+    orderby: Optional[List[OrderByClause]] = None
+    count: Optional[bool] = None
+    apply: Optional[str] = None
+    expand: Optional[List["ExpandClause"]] = None
+
+
+@dataclass
+class ExpandClause:
+    """Typed representation of an ``$expand`` navigation clause."""
+
+    navigation_property: str
+    options: Optional[ExpandOptions] = None
 
 
 @dataclass
@@ -139,6 +223,9 @@ class QueryParams:
     orderby: Optional[List[OrderByClause]] = None
     top: Optional[int] = None
     skip: Optional[int] = None
+    #: Raw expand clause(s). Typed object-model expand clauses are represented
+    #: by ExpandClause; wire query parameters remain strings because FileMaker
+    #: has strict URL-encoding requirements.
     expand: Optional[Union[str, List[str]]] = None
     count: Optional[bool] = None
     apply: Optional[str] = None

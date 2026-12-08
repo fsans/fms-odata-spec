@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FmsOData\Spec\Tests\Versions;
 
+use FmsOData\Spec\Versions\FMFeatureReleaseKind;
 use FmsOData\Spec\Versions\FMVersionInfo;
+use FmsOData\Spec\Versions\FMVersionParts;
 use FmsOData\Spec\Versions\Versions;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -164,4 +166,55 @@ final class VersionsTest extends TestCase
         self::assertInstanceOf(FMVersionInfo::class, $info);
         self::assertSame('4.01', $info->odataProtocolVersion->value);
     }
+
+    public function testFeatureReleaseRegistryHasCanonicalKeys(): void
+    {
+        $releases = Versions::featureReleases();
+
+        self::assertCount(15, $releases);
+        self::assertSame('26.1.1', $releases['applyCount']->minVersion);
+        self::assertSame(FMFeatureReleaseKind::CAPABILITY, $releases['applyCount']->kind);
+        self::assertSame(FMFeatureReleaseKind::BEHAVIOR_FIX, $releases['postDecimalPrecision']->kind);
+        self::assertSame(FMFeatureReleaseKind::PERFORMANCE_FIX, $releases['concurrentSameTableQueryPerformance']->kind);
+        self::assertCount(15, Versions::featureReleaseKeys());
+    }
+
+    public function testParseVersionParts(): void
+    {
+        $v = Versions::parseVersionParts('26.1.1');
+
+        self::assertNotNull($v);
+        self::assertSame(26, $v->major);
+        self::assertSame(1, $v->minor);
+        self::assertSame(1, $v->patch);
+        self::assertNull(Versions::parseVersionParts('26.1'));
+        self::assertNull(Versions::parseVersionParts('26.x.1'));
+    }
+
+    public function testCompareVersionParts(): void
+    {
+        $a = new FMVersionParts(26, 0, 0);
+        $b = new FMVersionParts(26, 1, 1);
+
+        self::assertLessThan(0, Versions::compareVersionParts($a, $b));
+        self::assertGreaterThan(0, Versions::compareVersionParts($b, $a));
+        self::assertSame(0, Versions::compareVersionParts($b, $b));
+    }
+
+    public function testHasFeatureReleaseExactGate(): void
+    {
+        self::assertFalse(Versions::hasFeatureRelease(Versions::parseVersionParts('26.0.0'), 'applyCount'));
+        self::assertFalse(Versions::hasFeatureRelease(Versions::parseVersionParts('26.1.0'), 'applyCount'));
+        self::assertTrue(Versions::hasFeatureRelease(Versions::parseVersionParts('26.1.1'), 'applyCount'));
+        self::assertTrue(Versions::hasFeatureRelease(Versions::parseVersionParts('27.0.0'), 'applyCount'));
+        self::assertFalse(Versions::hasFeatureRelease(null, 'applyCount'));
+        self::assertFalse(Versions::hasFeatureRelease(Versions::parseVersionParts('26.1.1'), 'unknown'));
+    }
+
+    public function testMinVersionForFeatureRelease(): void
+    {
+        self::assertSame('26.1.1', Versions::minVersionForFeatureRelease('webhookDeleteAll'));
+        self::assertNull(Versions::minVersionForFeatureRelease('unknown'));
+    }
+
 }

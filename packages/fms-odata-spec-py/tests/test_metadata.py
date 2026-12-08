@@ -164,3 +164,19 @@ def test_odata_metadata_constructs() -> None:
     assert m.namespace == "NS"
     assert m.raw == "<xml/>"
     assert m.product_version is None
+
+
+# --- FMS 26.1.1 display names --------------------------------------------------
+
+def test_display_name_constants() -> None:
+    from fms_odata_spec.metadata import (
+        FM_FIELD_DISPLAY_NAME_SEMANTICS,
+        FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION,
+        FM_ODATA_DISPLAY_NAME_OPTION,
+    )
+
+    assert FM_ODATA_DISPLAY_NAME_OPTION == "fm_odata"
+    assert FM_ODATA_DISPLAY_NAME_INTRODUCED_VERSION == "26.1.1"
+    assert FM_FIELD_DISPLAY_NAME_SEMANTICS.metadata_representation == "property-name"
+    assert FM_FIELD_DISPLAY_NAME_SEMANTICS.emits_annotation is False
+    assert FM_FIELD_DISPLAY_NAME_SEMANTICS.original_name_may_be_input_alias is True

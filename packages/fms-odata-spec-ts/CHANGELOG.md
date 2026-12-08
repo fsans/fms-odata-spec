@@ -5,6 +5,46 @@ All notable changes to `@fms-odata/spec-ts` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-08
+
+### Added
+
+- Exact point-release feature registry for FileMaker Server 26.1.1:
+  `FM_FEATURE_RELEASES`, `FMVersionParts`, `FMFeatureRelease`,
+  `FMFeatureReleaseKind`, `FMFeatureReleaseKey`, `parseVersionParts`,
+  `compareVersionParts`, `hasFeatureRelease`, and
+  `minVersionForFeatureRelease`.
+- `$apply` record-count expression support with `CountAggregateExpression`
+  and the `ApplyAggregateExpression` union.
+- `$apply` transformation-chain object models for FileMaker Server 26.1.1:
+  `ApplyFilterTransformation`, `ApplyOrderByTransformation`,
+  `ApplyTopTransformation`, and `APPLY_DOCUMENTED_MAX_TRANSFORMATIONS`.
+- Recursive typed expand object models `ExpandClause` and `ExpandOptions`,
+  plus response-key template types `NavigationCountKey` and
+  `AggregateTypeKey`.
+- Endpoint entries for collection PATCH (`updateRecords`) and
+  `POST /{database}/Webhook.DeleteAll`, plus exact-version endpoint filtering
+  with `getEndpointsForServerVersion` and endpoint metadata fields
+  `requiresFeatureRelease` and `notes`.
+- `DeleteAll` webhook operation support and optional `failedAttempts` webhook
+  response field.
+- Custom field display-name constants and semantics for the FileMaker Pro
+  `fm_odata` field option: `FM_ODATA_DISPLAY_NAME_OPTION`,
+  `FM_DISPLAY_NAME_METADATA_REPRESENTATION`,
+  `FMFieldDisplayNameSemantics`, and `FM_FIELD_DISPLAY_NAME_SEMANTICS`.
+
+### Notes
+
+- FileMaker Server 26.1.1 accepts both `Prefer: maxpagesize` and
+  `Prefer: odata.maxpagesize` on PATCH, but live validation confirmed the page
+  size limits returned records only, not the number of records actually
+  updated. The package documents this as a behavior caveat rather than a write
+  safety mechanism.
+- Official documentation states a maximum of three chained `$apply`
+  transformations. Live 26.1.1 validation accepted longer chains, but the
+  documented three-operation limit remains the portable interoperability
+  contract.
+
 ## [2.0.1] - 2026-07-02
 
 ### Fixed

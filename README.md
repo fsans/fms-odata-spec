@@ -15,7 +15,7 @@ The Claris OData API has evolved across server versions (2023, 2024, 2025, 2026)
 This repository solves that by providing:
 
 1. **A single, documented contract** for what the FileMaker OData API does and does not support — so every wrapper implements the same behavior instead of guessing.
-2. **A version-aware capability matrix** that maps FileMaker Server versions to supported features, query options, and endpoint availability — so wrappers can detect the server version and gate functionality accordingly.
+2. **A version-aware capability matrix** that maps FileMaker Server versions to supported features, query options, and endpoint availability — so wrappers can detect the server version and gate functionality accordingly. This now includes exact point-release gates for FileMaker Server 26.1.1 where major-version detection is insufficient.
 3. **A propagation point for API changes** — when Claris releases a new FileMaker Server version, the update happens here first, then flows to every derived library.
 4. **Three explicit categories of coverage**:
    - **Standard OData features** that FileMaker covers.
@@ -125,6 +125,8 @@ for Python, `.github/workflows/php-ci.yml` for PHP).
 ## Version targeting
 
 The spec covers these FileMaker Server versions, with deltas documented in [docs/12-version-deltas.md](docs/12-version-deltas.md):
+
+FileMaker Server 26.1.1 introduces point-release capabilities and behavior fixes that require exact `major.minor.patch` gating. The canonical keys are published in `schema/fms-odata-capabilities.json` under `featureReleases` and mirrored by all three spec packages.
 
 | Version | Codename | Status |
 | --------- | ---------- | -------- |

@@ -3,8 +3,8 @@
   "$id": "https://fms-odata.dev/schema/fms-odata-capabilities.json",
   "title": "FileMaker OData API Capabilities Manifest",
   "description": "Machine-readable manifest of FileMaker Server OData API capabilities across versions. Downstream libraries can import this to programmatically check feature availability.",
-  "specVersion": "2.0.1",
-  "specDate": "2026-07-02",
+  "specVersion": "2.1.0",
+  "specDate": "2026-12-08",
   "odataProtocolVersion": "4.01",
   "odataConformanceLevel": "intermediate",
   "urlBase": "/fmi/odata/v4",
@@ -242,6 +242,12 @@
       "description": "List tables in a database",
       "minVersion": "20"
     },
+    "getSystemTable": {
+      "method": "GET",
+      "path": "/{database}/{systemTable}",
+      "description": "Get system table values",
+      "minVersion": "20"
+    },
     "getMetadata": {
       "method": "GET",
       "path": "/{database}/$metadata",
@@ -297,6 +303,16 @@
       "contentType": "application/json",
       "alsoMethods": ["PUT"]
     },
+    "updateRecords": {
+      "method": "PATCH",
+      "path": "/{database}/{table}",
+      "description": "Update multiple records matching $filter criteria",
+      "minVersion": "20",
+      "contentType": "application/json",
+      "alsoMethods": ["PUT"],
+      "queryOptions": ["$filter"],
+      "notes": "Collection-level PATCH predates 26.1.1; exact introduction version is not established. FMS 26.1.1 adds Prefer maxpagesize response handling."
+    },
     "deleteRecord": {
       "method": "DELETE",
       "path": "/{database}/{table}({key})",
@@ -321,7 +337,7 @@
     "runScript": {
       "method": "POST",
       "path": "/{database}/Script.{scriptName}",
-      "description": "Run a FileMaker script",
+      "description": "Run a FileMaker script by name",
       "minVersion": "20",
       "contentType": "application/json"
     },
@@ -399,6 +415,14 @@
       "description": "Delete a webhook by id",
       "minVersion": "22"
     },
+    "deleteAllWebhooks": {
+      "method": "POST",
+      "path": "/{database}/Webhook.DeleteAll",
+      "description": "Delete all webhooks defined for a database",
+      "minVersion": "26",
+      "requiresFeatureRelease": "webhookDeleteAll",
+      "notes": "Introduced in FileMaker Server 26.1.1. Cannot be used inside a $batch request."
+    },
     "getWebhook": {
       "method": "GET",
       "path": "/{database}/Webhook.Get({webhookId})",
@@ -454,7 +478,15 @@
 
   "preferHeaders": {
     "standard": ["odata.continue-on-error", "odata.maxpagesize", "return=representation", "return=minimal"],
-    "filemaker": ["fmodata.basic-timestamp", "fmodata.gmtoffset", "fmodata.entity-ids", "fmodata.include-specialcolumns"]
+    "filemaker": ["fmodata.basic-timestamp", "fmodata.gmtoffset", "fmodata.entity-ids", "fmodata.include-specialcolumns"],
+    "observedAliases": {
+      "maxpagesize": {
+        "canonical": "odata.maxpagesize",
+        "appliesTo": ["PATCH"],
+        "minVersion": "26.1.1",
+        "observedBehavior": "Accepted on PATCH and normalized to Preference-Applied: odata.maxpagesize=<n>. Live validation found response size limited but matching-record writes not limited."
+      }
+    }
   },
 
   "metadataAnnotations": {
@@ -496,6 +528,169 @@
     "global-fields-read-only",
     "script-names-no-special-chars-or-leading-numbers",
     "orderby-no-built-in-functions",
-    "edm-stream-or-edm-binary-for-containers"
-  ]
+    "edm-stream-or-edm-binary-for-containers",
+    "apply-chain-length-over-documented-three-observed-26-1-1",
+    "patch-maxpagesize-limits-response-not-writes-observed-26-1-1",
+    "display-names-are-metadata-property-names-no-annotation",
+    "display-name-original-name-input-alias-partial-metadata-stub",
+    "nested-expand-count-returned-as-navigation-at-count",
+    "apply-count-alias-type-key-returned"
+  ],
+
+  "featureReleases": {
+    "applyCount": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Supports aggregate($count as Alias) in the $apply query option.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/query-option-apply.html"
+      ],
+      "notes": "Live validation returned the alias value plus an <alias>@type key."
+    },
+    "applyTransformationChaining": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Supports chained $apply transformation operations: aggregate(), groupby(), filter(), top(), and orderby().",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/query-option-apply.html"
+      ],
+      "notes": "Official documentation states a maximum of three transformations; live validation observed successful four- and five-operation chains. Treat three as the portable documented limit."
+    },
+    "nestedExpand": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Supports nested $expand operations one level further inside an expand clause.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/query-option-expand.html"
+      ]
+    },
+    "expandCount": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Supports $count=true inside $expand and returns related counts as <navigation>@count properties.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/query-option-expand.html"
+      ],
+      "notes": "Shape confirmed by live validation."
+    },
+    "fieldDisplayNames": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Supports custom field display names configured with the fm_odata FileMaker Pro field option for both input and output.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ],
+      "notes": "Live validation shows display names are metadata Property names, response keys use display names, and original names may remain input aliases. No display-name annotation is emitted."
+    },
+    "webhookDeleteAll": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Adds POST /{database}/Webhook.DeleteAll to delete all webhooks defined for a database; not valid inside $batch.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/webhook-option-delete-all.html"
+      ]
+    },
+    "webhookClosedDatabaseAccess": {
+      "kind": "capability",
+      "minVersion": "26.1.1",
+      "summary": "Webhook.GetAll and Webhook.DeleteAll can work when the database is closed or unavailable if credentials match the webhook creator account.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/webhook-option-get-all.html",
+        "https://help.claris.com/en/odata-guide/content/webhook-option-delete-all.html"
+      ],
+      "notes": "Mismatch returns error -1064. Other webhook operations require an open database."
+    },
+    "webhookInvokeResetsFailedAttempts": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "A successful Webhook.Invoke(id) clears the webhook failedAttempts counter.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html",
+        "https://help.claris.com/en/odata-guide/content/webhook-option-invoke.html"
+      ]
+    },
+    "patchMaxPageSize": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "PATCH requests process Prefer maxpagesize and return Preference-Applied for it.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ],
+      "notes": "Live validation: both maxpagesize=1 and odata.maxpagesize=1 were accepted and normalized to Preference-Applied: odata.maxpagesize=1. The response was limited, but all matching records were still updated; do not use this as a write-safety limit."
+    },
+    "groupbyCountAllGroups": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "When grouped $apply results use count output, the count equals the number of groups returned rather than only the first group.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ],
+      "notes": "Release notes describe this as $apply=groupby with @count=true."
+    },
+    "crossJoinOrderBy": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "$orderby in a $crossjoin request no longer causes the request to fail.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ]
+    },
+    "postOmitsSummaryFields": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "POST responses no longer include summary field contents.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ]
+    },
+    "postDecimalPrecision": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "POST requests no longer round decimal values to six significant digits.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ]
+    },
+    "crossJoinApply": {
+      "kind": "behavior-fix",
+      "minVersion": "26.1.1",
+      "summary": "$apply in $crossjoin requests is no longer silently ignored.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ],
+      "notes": "The $apply guide still documents restrictions for orderby() and top() before aggregation with $crossjoin."
+    },
+    "concurrentSameTableQueryPerformance": {
+      "kind": "performance-fix",
+      "minVersion": "26.1.1",
+      "summary": "Improved query performance when operating on the same table as a long-running concurrent OData call.",
+      "sources": [
+        "https://help.claris.com/en/server-release-notes/content/index.html"
+      ]
+    }
+  },
+
+  "countAggregate": {
+    "syntax": "aggregate($count as Alias)",
+    "minVersion": "26.1.1",
+    "requiresFeatureRelease": "applyCount",
+    "notes": "$count is a record-count aggregate token, not a field aggregate function; field with count is not valid."
+  },
+
+  "fieldDisplayNames": {
+    "minVersion": "26.1.1",
+    "definitionKey": "fm_odata",
+    "metadataRepresentation": "property-name",
+    "canonicalIdentity": "com.filemaker.odata.FieldID / FMFID",
+    "output": "display-name",
+    "input": "display-name-or-original-field-name-alias",
+    "quoting": "Display names containing spaces must be double-quoted in query expressions.",
+    "caveat": "No display-name annotation is emitted. A residual malformed original-name property was observed in one schema; FieldID-bearing properties are canonical."
+  }
 }

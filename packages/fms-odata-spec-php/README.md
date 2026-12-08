@@ -35,10 +35,10 @@ PHPStan) are in `require-dev`.
 
 | Domain | Key types | Helper class |
 | ------ | --------- | ------------ |
-| Versions | `FMVersionMajor`, `FMVersionStatus`, `ODataProtocolVersion`, `FMFeatureFlags`, `FMQueryOptionFlags`, `FMVersionInfo` | `Versions` |
+| Versions | `FMVersionMajor`, `FMVersionStatus`, `ODataProtocolVersion`, `FMFeatureFlags`, `FMQueryOptionFlags`, `FMVersionInfo`, `FMVersionParts`, `FMFeatureRelease`, `FMFeatureReleaseKind` | `Versions` |
 | Auth | `FMAuthScheme`, `FMBasicAuthConfig`, `FMOAuthAuthConfig`, `FMAuthHeaders` | `Auth` |
 | Endpoints | `HttpMethod`, `EndpointCategory`, `FMEndpoint` | `Endpoints` |
-| Query | `QueryOption`, `FilterComparisonOp`, `FilterLogicalOp`, `FilterStringFunction`, `FilterDateTimeFunction`, `FilterNumericFunction`, `SortDirection`, `AggregateFunction`, `OrderByClause`, `AggregateExpression`, `GroupByExpression`, `ApplyTransformation`, `QueryParams`, `ODataCollection`, `ODataEntity`, `QueryResult` | `QueryLiterals` |
+| Query | `QueryOption`, `FilterComparisonOp`, `FilterLogicalOp`, `FilterStringFunction`, `FilterDateTimeFunction`, `FilterNumericFunction`, `SortDirection`, `AggregateFunction`, `OrderByClause`, `AggregateExpression`, `CountAggregateExpression`, `GroupByExpression`, `ApplyTransformation`, `ApplyFilterTransformation`, `ApplyOrderByTransformation`, `ApplyTopTransformation`, `ExpandClause`, `ExpandOptions`, `QueryParams`, `ODataCollection`, `ODataEntity`, `QueryResult` | `QueryLiterals` |
 | Metadata | `FMBooleanAnnotations`, `FMValueAnnotations`, `FMAnnotations`, `EdmProperty`, `EdmEntityType`, `EdmEntitySet`, `EdmAction`, `EdmEnumMember`, `EdmEnumType`, `ODataMetadata`, `ImmutableIdType`, `FMServerVersion` | `Metadata` |
 | Scripts | `ScriptScope`, `ScriptOptions`, `ScriptNameId`, `ScriptFmsidId`, `ScriptIdentifier`, `ScriptResultInner`, `ScriptResultEnvelope`, `ScriptResult`, `ScriptDescriptor` | `Scripts` |
 | Containers | `ContainerBinaryMimeType`, `ContainerEncoding`, `ContainerUploadInput`, `ContainerDownload`, `FMContainerAnnotations` | `Containers` |
@@ -64,6 +64,10 @@ $hasApply = Versions::hasQueryOption('22', 'apply'); // true
 
 // Find the minimum version that supports a feature
 $minVersion = Versions::minVersionForFeature('webhooks'); // '22'
+
+// Exact point-release gates introduced in FileMaker Server 26.1.1
+$version = Versions::parseVersionParts('26.1.1');
+$hasApplyCount = Versions::hasFeatureRelease($version, 'applyCount'); // true
 ```
 
 ### Basic auth
@@ -107,6 +111,18 @@ QueryLiterals::formatLiteral(new \DateTime('2026-06-30 12:34:56', new \DateTimeZ
 // "2026-06-30T12:34:56Z"
 ```
 
+## FileMaker Server 26.1.1 notes
+
+The exact-release registry uses canonical camelCase keys shared with the JSON
+capability manifest and the TypeScript/Python packages. Examples: `applyCount`,
+`applyTransformationChaining`, `nestedExpand`, `expandCount`,
+`fieldDisplayNames`, and `webhookDeleteAll`.
+
+FileMaker Server 26.1.1 accepts both `Prefer: maxpagesize` and
+`Prefer: odata.maxpagesize` on PATCH, but live validation confirmed the page
+size limits returned records only, not the number of records actually updated.
+Do not use it as a write-safety mechanism.
+
 ## PHP adaptation notes
 
 - **Enums**: Closed literal sets use PHP 8.1+ string-backed enums. Enum case
@@ -135,10 +151,10 @@ QueryLiterals::formatLiteral(new \DateTime('2026-06-30 12:34:56', new \DateTimeZ
 
 This package is versioned independently of the TS and Python packages. The
 current specification/API version is exposed through
-`FmsOData\Spec\Package::VERSION` (currently `2.0.1`). Composer versions
+`FmsOData\Spec\Package::VERSION` (currently `2.1.0`). Composer versions
 come from VCS tags, not from `composer.json`.
 
-The tag convention is bare `MAJOR.MINOR.PATCH` (e.g. `2.0.1`), with no
+The tag convention is bare `MAJOR.MINOR.PATCH` (e.g. `2.1.0`), with no
 prefix. This is required by Packagist, which reads the root `composer.json`
 in the monorepo and resolves versions from bare semver tags on `main`.
 This is distinct from the TS `vMAJOR.MINOR.PATCH` tags and the Python

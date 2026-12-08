@@ -30,6 +30,8 @@ final readonly class WebhookData
         public ?string $select = null,
         public ?string $filter = null,
         public ?int $maxFailedAttempts = null,
+        /** Current consecutive failed delivery attempt count. Cleared by successful Webhook.Invoke on FMS 26.1.1+. */
+        public ?int $failedAttempts = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -62,6 +64,9 @@ final readonly class WebhookData
         }
         if ($this->maxFailedAttempts !== null) {
             $out['maxFailedAttempts'] = $this->maxFailedAttempts;
+        }
+        if ($this->failedAttempts !== null) {
+            $out['failedAttempts'] = $this->failedAttempts;
         }
 
         return $out;

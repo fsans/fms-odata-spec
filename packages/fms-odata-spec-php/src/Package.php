@@ -14,5 +14,5 @@ namespace FmsOData\Spec;
 final class Package
 {
     /** The specification/API version this package mirrors. */
-    public const VERSION = '2.0.1';
+    public const VERSION = '2.1.0';
 }

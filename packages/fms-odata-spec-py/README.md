@@ -12,11 +12,13 @@ package has **no runtime dependency** on the TypeScript or PHP packages (or vice
 ## What's in the box
 
 - Version identifiers and a feature-flag matrix for Claris FileMaker 2023,
-  2024, 2025, and 2026 (`versions`).
+  2024, 2025, and 2026, plus exact point-release gates for FileMaker Server
+  26.1.1 (`versions`).
 - Authentication helpers and config types for Basic and OAuth Bearer auth
   (`auth`).
 - Endpoint descriptors and version-scoped lookup helpers (`endpoints`).
-- OData query-option types and literal-formatting helpers (`query_options`).
+- OData query-option types, `$apply`/`$expand` object models, and
+  literal-formatting helpers (`query_options`).
 - `$metadata` parsing helpers and EDM model types (`metadata`).
 - Script execution types and response parsing (`scripts`).
 - Container field upload/download helpers and MIME sniffing (`containers`).
@@ -58,10 +60,17 @@ from fms_odata_spec import (
     FMODataError,
 )
 
-# Check feature availability per FileMaker Server version.
+# Check feature availability per FileMaker Server major version.
 # Feature names are snake_case (matching the FMFeatureFlags dataclass fields).
 assert has_feature("26", "scripts_by_fmsid") is True
 assert has_feature("20", "webhooks") is False
+
+# Check exact point-release capabilities introduced in FileMaker Server 26.1.1.
+from fms_odata_spec import has_feature_release, parse_version_parts
+
+version = parse_version_parts("26.1.1")
+assert has_feature_release(version, "applyCount") is True
+assert has_feature_release(version, "webhookDeleteAll") is True
 
 # Build a Basic auth header value.
 hdr = basic_auth("admin", "secret")  # -> "Basic YWRtaW46c2VjcmV0"
@@ -76,6 +85,18 @@ assert ver.major == 26
 assert format_literal("O'Brien") == "'O''Brien'"
 assert format_literal(42) == "42"
 ```
+
+## FileMaker Server 26.1.1 notes
+
+The exact-release registry uses canonical camelCase keys shared with the JSON
+capability manifest and the TypeScript/PHP packages. Examples: `applyCount`,
+`applyTransformationChaining`, `nestedExpand`, `expandCount`,
+`fieldDisplayNames`, and `webhookDeleteAll`.
+
+FileMaker Server 26.1.1 accepts both `Prefer: maxpagesize` and
+`Prefer: odata.maxpagesize` on PATCH, but live validation confirmed the page
+size limits returned records only, not the number of records actually updated.
+Do not use it as a write-safety mechanism.
 
 ## Versioning
 
@@ -95,8 +116,8 @@ to [PyPI](https://pypi.org/project/fms-odata-spec/) as `fms-odata-spec`.
 - [x] **LICENSE bundling** — DONE. `LICENSE` is copied into this directory
       and declared as a wheel artifact + sdist include in `pyproject.toml`;
       verified it ships in both the wheel and sdist.
-- [x] **CHANGELOG** — DONE. `CHANGELOG.md` exists with 2.0.0 and 2.0.1
-      entries, included in the sdist via `pyproject.toml`.
+- [x] **CHANGELOG** — DONE. `CHANGELOG.md` exists with entries through 2.1.0,
+      included in the sdist via `pyproject.toml`.
 - [ ] **`ODataEntity[T]` ergonomics** — confirm the wrapping-dataclass shape
       (`envelope.entity.field`) is acceptable before the first release; it is a
       breaking change to alter afterwards.

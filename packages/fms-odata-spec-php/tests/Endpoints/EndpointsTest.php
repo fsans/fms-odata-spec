@@ -9,6 +9,7 @@ use FmsOData\Spec\Endpoints\Endpoints;
 use FmsOData\Spec\Endpoints\FMEndpoint;
 use FmsOData\Spec\Endpoints\HttpMethod;
 use FmsOData\Spec\Versions\FMVersionMajor;
+use FmsOData\Spec\Versions\FMVersionParts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -211,4 +212,38 @@ final class EndpointsTest extends TestCase
         self::assertSame(HttpMethod::POST, $endpoint->method);
         self::assertSame('/{database}/Webhook.Add', $endpoint->path);
     }
+
+    public function testDeleteAllWebhooksEndpoint(): void
+    {
+        $endpoint = Endpoints::get('deleteAllWebhooks');
+
+        self::assertNotNull($endpoint);
+        self::assertSame(HttpMethod::POST, $endpoint->method);
+        self::assertSame('/{database}/Webhook.DeleteAll', $endpoint->path);
+        self::assertSame('webhookDeleteAll', $endpoint->requiresFeatureRelease);
+        self::assertStringContainsString('$batch', (string) $endpoint->notes);
+    }
+
+    public function testUpdateRecordsCollectionPatchEndpoint(): void
+    {
+        $endpoint = Endpoints::get('updateRecords');
+
+        self::assertNotNull($endpoint);
+        self::assertSame(HttpMethod::PATCH, $endpoint->method);
+        self::assertSame('/{database}/{table}', $endpoint->path);
+        self::assertContains(HttpMethod::PUT, $endpoint->alsoMethods);
+        self::assertContains('$filter', $endpoint->queryOptions);
+    }
+
+    public function testExactServerVersionEndpointGate(): void
+    {
+        $before = new FMVersionParts(26, 0, 0);
+        $exact = new FMVersionParts(26, 1, 1);
+        $beforeIds = \array_map(static fn (FMEndpoint $e): string => $e->id, Endpoints::forServerVersion($before));
+        $exactIds = \array_map(static fn (FMEndpoint $e): string => $e->id, Endpoints::forServerVersion($exact));
+
+        self::assertNotContains('deleteAllWebhooks', $beforeIds);
+        self::assertContains('deleteAllWebhooks', $exactIds);
+    }
+
 }
