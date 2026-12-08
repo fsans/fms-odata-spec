@@ -99,6 +99,26 @@ composer analyse     # PHPStan level max
 composer check       # tests + static analysis
 ```
 
+## TypeScript package publishing (npm)
+
+The TypeScript package is published as `@fms-odata/spec-ts` using npm
+trusted publishing from `.github/workflows/npm-publish.yml`. The workflow is
+triggered by `v*` tags on `main` and can also be run manually for a selected
+tag. It uses GitHub OIDC and does not require a long-lived `NPM_TOKEN` secret.
+
+One-time package-side setup is required on npmjs.com or through `npm trust`:
+
+- organization/user: `fsans`
+- repository: `fsans/fms-odata-spec`
+- workflow filename: `npm-publish.yml`
+- environment: none
+- allowed action: publish
+
+If direct token publishing fails with a misleading npm `E404` on an existing
+package, do not assume the package is missing. Check whether the token lacks
+publish permission for the package or whether npm is restricting direct token
+publishing; trusted publishing is the preferred path.
+
 ## PHP package publishing (Packagist)
 
 Packagist only reads `composer.json` from the repository root (default
