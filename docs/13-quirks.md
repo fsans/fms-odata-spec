@@ -247,6 +247,16 @@ This differs from standard OData `$batch` behavior, where POST sub-requests in a
 
 **Observed on**: FileMaker Server 2026 (v26). Verified via `fms-odata-mcp` batch operations live testing.
 
+## `Webhook.DeleteAll` returns HTTP 200 with an empty JSON body
+
+**Behavior**: On FileMaker Server 26.1.1, a successful `POST /{database}/Webhook.DeleteAll` can return `HTTP 200 OK` with a JSON `Content-Type` and a completely empty body. This differs from `204 No Content`: the status is 200 and the content type implies JSON, but the body is not a valid JSON document because it is empty.
+
+The behavior was observed while validating `Webhook.DeleteAll` against a database with no webhooks. Strict clients that parse every JSON-typed response body can therefore report a syntax or decode error even though the operation succeeded.
+
+**Workaround**: treat any successful empty response body as "no representation," regardless of the JSON content type, in the same way as HTTP 204. Do not retry merely because the body is empty; use `Webhook.GetAll` if confirmation is needed.
+
+**Observed on**: FileMaker Server 26.1.1. Fixed in `fms-odata-js` 0.5.0 and `fms-odata-py` 0.3.0; `fms-odata-php` already tolerates empty successful bodies.
+
 ## `$apply` chain length divergence in FMS 26.1.1
 
 **Documented behavior**: the FileMaker OData guide states that `$apply` supports chaining up to three transformation operations separated by `/`.
