@@ -133,7 +133,8 @@ Content-Type: application/json
 Manually triggers a webhook (useful for testing). The request body is
 **required** — an empty body is rejected with a JSON syntax error. An empty
 `rowIDs` array is valid and triggers the webhook for all pending records;
-non-empty entries trigger it for the specified record ids only.
+non-empty entries trigger it for the specified records only. The values are
+FileMaker `ROWID`s, not primary key values (see [13-quirks.md](13-quirks.md)).
 
 On FMS 26.1.1+, a successful `Webhook.Invoke(id)` call clears the webhook's
 `failedAttempts` counter. Clearing the counter re-enables a webhook that
