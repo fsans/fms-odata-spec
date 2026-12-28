@@ -16,7 +16,7 @@ The URL version segment remains `v4` for all versions. The `OData-Version` respo
 | Simplified Query Syntax | System query options no longer require `$` prefix (e.g., `select` instead of `$select`) |
 | Argument Parameterization | Placeholders for data variables in `$filter` to avoid string concatenation |
 | Advanced Query Nesting | Nesting within `$select`, `$expand`, and `$crossjoin` |
-| Data Type Casting | On-the-fly type conversion in queries (e.g., `/Edm.String`) |
+| Data Type Casting | On-the-fly type conversion in queries (e.g., `cast(Field,Edm.String)`; see [13-quirks.md](13-quirks.md)) |
 | Batch Preference Inheritance | Headers set at batch request level cascade to individual operations |
 
 ### Key limitations of the partial 4.01 implementation
@@ -107,7 +107,7 @@ These OData features from the intermediate conformance level are **not supported
 | `geo.intersects()` function | Not supported | |
 | `$orderby` with built-in functions | Not supported | Only field names, not functions |
 | `/$count` suffix form | Not supported | Use inline `?$count=true` instead |
-| `$compute` query option | Not supported | |
+| `$compute` query option | Undocumented | Accepted by FMS 26.1.1; see [13-quirks.md](13-quirks.md) |
 | Delta query (`$delta`) | Not supported | |
 | Asynchronous requests | Not supported | |
 | `$format` query option | Limited | Overridden by `Accept` header; not fully documented |

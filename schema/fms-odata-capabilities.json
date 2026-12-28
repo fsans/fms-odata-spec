@@ -543,7 +543,10 @@
     "field-name-colliding-with-table-needs-fmfid",
     "field-value-accept-text-plain-406",
     "crossjoin-flat-rows-duplicate-keys",
-    "webhook-delete-requires-json-body"
+    "webhook-delete-requires-json-body",
+    "annotation-names-without-odata-prefix-unless-4-0-headers",
+    "cast-function-required-in-collection-queries",
+    "compute-accepted-on-26-1-1-undocumented"
   ],
 
   "featureReleases": {

@@ -68,7 +68,7 @@ The URL version segment remains `v4` for all versions.
 ### Added
 
 - **Simplified Query Syntax**: system query options no longer require `$` prefix (e.g., `select` or `filter` instead of `$select` or `$filter`)
-- **Type casting** in filter and select expressions (e.g., `/Edm.String`, `/Edm.Int32`, `/Edm.Date`)
+- **Type casting** in filter and compute expressions (e.g., `cast(Field,Edm.String)`; see [13-quirks.md](13-quirks.md))
 - **Parameterized filter expressions**: placeholders for data variables in `$filter` (e.g., `$filter=Name eq @p1&@p1=Test`)
 - **Advanced query nesting**: nesting within `$select`, `$expand`, and `$crossjoin`
 - **Batch preference inheritance**: headers set at batch request level cascade to individual operations inside the batch

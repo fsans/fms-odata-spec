@@ -314,7 +314,16 @@ The behavior was observed while validating `Webhook.DeleteAll` against a databas
 
 **Workaround/guidance**: parsers should tolerate metadata-like keys ending in `@type` and should not treat them as business fields.
 
-## `@odata.nextLink` pagination
+## `@nextLink` pagination and annotation names
+
+**Annotation names depend on the requested OData version** (observed on FMS 26.1.1):
+
+| Request | Annotations returned |
+| ------- | -------------------- |
+| No version headers, or `OData-MaxVersion: 4.01` | `@context`, `@count`, `@nextLink` |
+| `OData-Version: 4.0` and `OData-MaxVersion: 4.0` | `@odata.context`, `@odata.count`, `@odata.nextLink` |
+
+A client that reads only the `@odata.` names misses counts, and stops after the first page without any error. Read both. In the rest of this section, `@odata.nextLink` stands for either form.
 
 **Behavior**: FileMaker Server emits `@odata.nextLink` in query responses when the result set exceeds the page size. The default page size is 10,000 records. The next link contains a `$skip` token for the next page.
 
@@ -395,6 +404,26 @@ Key observations:
 - `Webhook.Get({id})` is a `GET`.
 - `Webhook.Delete({id})` needs a JSON request body, such as `{}`; a `POST` sent as `application/x-www-form-urlencoded` returns error -1004.
 - An unquoted `id` in the `select` of `Webhook.Add` fails with error -1002.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## `cast()` is required in collection queries
+
+**Behavior**: the path form `Field/Edm.Type` fails in a collection `$select` or `$filter` (error 8309). It works when reading one property of one record, `GET {table}({key})/{field}/Edm.String`.
+
+- `$filter=cast(Field,Edm.String) eq '0'` works.
+- `$select=cast(Field,Edm.String)` fails (error -1002). Use `$compute=cast(Field,Edm.String) as alias`.
+- Field names containing spaces must be double-quoted inside `cast()`.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## `$compute` is accepted although not documented
+
+**Documented behavior**: the Claris guide does not list `$compute` among supported features, nor among unsupported ones. Earlier revisions of this specification marked it as not supported.
+
+**Observed behavior**: FMS 26.1.1 evaluated `cast()`, `add`, `toupper()`, `concat()` and `length()` in `$compute`, including two assignments in one request. When `$select` is omitted, the response holds only the computed aliases.
+
+The minimum server version is unknown, so the per-version `$compute` flags in the capability manifest and language packages are unchanged. Treat support as version-specific observed behavior.
 
 **Observed on**: FileMaker Server 26.1.1.
 
