@@ -534,7 +534,19 @@
     "display-names-are-metadata-property-names-no-annotation",
     "display-name-original-name-input-alias-partial-metadata-stub",
     "nested-expand-count-returned-as-navigation-at-count",
-    "apply-count-alias-type-key-returned"
+    "apply-count-alias-type-key-returned",
+    "webhook-delete-all-200-json-empty-body",
+    "id-field-requires-double-quotes",
+    "entity-key-is-primary-key-not-rowid",
+    "navigation-post-create-unsupported",
+    "ref-simple-keys-only-and-silent-noop",
+    "field-name-colliding-with-table-needs-fmfid",
+    "field-value-accept-text-plain-406",
+    "crossjoin-flat-rows-duplicate-keys",
+    "webhook-delete-requires-json-body",
+    "annotation-names-without-odata-prefix-unless-4-0-headers",
+    "cast-function-required-in-collection-queries",
+    "compute-accepted-on-26-1-1-undocumented"
   ],
 
   "featureReleases": {

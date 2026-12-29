@@ -213,27 +213,25 @@ The `$metadata` document advertised support for both `aggregate` and `groupby` t
 
 **Workaround on affected pre-26.1.1 servers**: include at least two fields in the `groupby` clause: `groupby((field1, field2))`.
 
-## `id` field cannot be used in `$filter` comparison operators
+## `id` field must be double-quoted in query options
 
-**Behavior**: FileMaker's OData parser rejects ALL comparison operators (`eq`, `gt`, `lt`, `ge`, `le`, `ne`) when the left-hand side is the reserved internal `id` field. The error is:
+**Behavior**: an unquoted `id` field name is rejected in `$filter` and `$select`, typically with error -1002:
 
 ```json
-{"error": {"code": "-1002", "message": "Error: syntax error in URL at: ' eq '"}}
+{"error": {"code": "-1002", "message": "Error: parse failure in URL at: '3280'"}}
 ```
 
-(or `gt`, `lt`, etc. depending on the operator). This affects every table — the `id` field is a reserved internal FileMaker record identifier and cannot be filtered on. String functions like `contains(id, '...')` also fail with a parse error.
+Earlier revisions of this document stated that `id` could not be filtered on at all. That was incorrect.
 
-This is NOT a URL encoding issue: spaces inside string literals (e.g. `company eq 'Digital Dreams'`) work correctly with `%20` encoding. The limitation is specific to the `id` field.
+**What works**: enclose the name in double quotes, as for other identifiers that need quoting.
 
-**What DOES work**: Filtering on any other field works correctly, including:
-- String values with spaces: `company eq 'Digital Dreams'`
-- Numeric fields: `row_id eq 1`, `update_unix_time gt 0`
-- String functions: `contains(company, 'Digital')`, `startswith(company, 'Digital')`
-- Compound filters on non-`id` fields: `company eq 'Digital Dreams' and row_id gt 5`
+- `$filter="id" eq 3280` (also verified: `ne`, `gt`, `ge`, `lt`, `le`, and combined with `and`)
+- `$select="id"`
+- `$orderby="id" desc`
 
-**Workaround**: Use `row_id`, `uuid`, or any business field instead of `id` for filtering. To retrieve a record by its internal `id`, use a direct GET request to the entity key URL (`GET /Contacts(3275,...)`) rather than a `$filter` expression.
+String functions on a quoted `id` were not tested.
 
-**Observed on**: FileMaker Server 2026 (v26), likely all versions. Verified via `fms-odata-mcp` live testing against the `Contacts` database.
+**Observed on**: FileMaker Server 26.1.1, verified with `fms-odata-mcp` live testing.
 
 ## `$batch` POST returns 204 No Content for creates
 
@@ -246,6 +244,16 @@ This differs from standard OData `$batch` behavior, where POST sub-requests in a
 **Workaround**: When using `$batch` for creates, the response only indicates success/failure per record — not the created record IDs or data. If you need the created records back (e.g., to know the assigned IDs), use individual (non-batch) POST requests in parallel instead. The `parallel` strategy returns full created records with IDs.
 
 **Observed on**: FileMaker Server 2026 (v26). Verified via `fms-odata-mcp` batch operations live testing.
+
+## `Webhook.DeleteAll` returns HTTP 200 with an empty JSON body
+
+**Behavior**: On FileMaker Server 26.1.1, a successful `POST /{database}/Webhook.DeleteAll` can return `HTTP 200 OK` with a JSON `Content-Type` and a completely empty body. This differs from `204 No Content`: the status is 200 and the content type implies JSON, but the body is not a valid JSON document because it is empty.
+
+The behavior was observed while validating `Webhook.DeleteAll` against a database with no webhooks. Strict clients that parse every JSON-typed response body can therefore report a syntax or decode error even though the operation succeeded.
+
+**Workaround**: treat any successful empty response body as "no representation," regardless of the JSON content type, in the same way as HTTP 204. Do not retry merely because the body is empty; use `Webhook.GetAll` if confirmation is needed.
+
+**Observed on**: FileMaker Server 26.1.1. Fixed in `fms-odata-js` 0.5.0 and `fms-odata-py` 0.3.0; `fms-odata-php` already tolerates empty successful bodies.
 
 ## `$apply` chain length divergence in FMS 26.1.1
 
@@ -306,7 +314,16 @@ This differs from standard OData `$batch` behavior, where POST sub-requests in a
 
 **Workaround/guidance**: parsers should tolerate metadata-like keys ending in `@type` and should not treat them as business fields.
 
-## `@odata.nextLink` pagination
+## `@nextLink` pagination and annotation names
+
+**Annotation names depend on the requested OData version** (observed on FMS 26.1.1):
+
+| Request | Annotations returned |
+| ------- | -------------------- |
+| No version headers, or `OData-MaxVersion: 4.01` | `@context`, `@count`, `@nextLink` |
+| `OData-Version: 4.0` and `OData-MaxVersion: 4.0` | `@odata.context`, `@odata.count`, `@odata.nextLink` |
+
+A client that reads only the `@odata.` names misses counts, and stops after the first page without any error. Read both. In the rest of this section, `@odata.nextLink` stands for either form.
 
 **Behavior**: FileMaker Server emits `@odata.nextLink` in query responses when the result set exceeds the page size. The default page size is 10,000 records. The next link contains a `$skip` token for the next page.
 
@@ -319,3 +336,94 @@ Key observations:
 **Workaround**: Pagination helpers should follow `@odata.nextLink` when present, and fall back to incrementing `$skip` by the page size when no next link is provided. Always cap the total records fetched to prevent excessive memory usage on large tables.
 
 **Observed on**: FileMaker Server 2026 (v26). Verified via `fms-odata-mcp` `query_all_records` pagination helper live testing with the `Contacts` database.
+
+## Entity keys are primary key values, not ROWIDs
+
+**Behavior**: the value in `<table>(<key>)` is the table's primary key value. It can differ from the FileMaker `ROWID` (observed: key 3275, `ROWID` 19070). A table with several key fields produces a compound key in `@id`, for example `contact(3275,'<value>','<value>')`.
+
+- A compound key, and the first key value alone, were both accepted for reading a record.
+- `Webhook.Invoke` `rowIDs` are `ROWID` values: invoking with the `ROWID` delivered the record, invoking with the primary key delivered an empty `value` array. Read them with `$select=ROWID`.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## Creating through a navigation URL is not supported
+
+**Behavior**: `POST /{database}/{table}({key})/{related}` fails with error -1009 ("Key not allowed for insert operation"), also when the relationship allows record creation. Parent keys in single, compound, and `ROWID` form, and `FMTID` table names, gave the same error. Claris documents only `GET` for navigation URLs. A deep insert (related records nested in the body) is rejected with -1012, and `contact@odata.bind` on create is silently ignored: the record is created unrelated.
+
+**Workaround**: create the record in the related table, then `POST {table}({key})/{related}/$ref`. This is not atomic.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## `$ref` requires simple keys and reports success for no-ops
+
+**Behavior**:
+
+- Compound keys are rejected with error -1041 for both adding and deleting a reference.
+- Adding a reference to a record that does not exist returns `204 No Content`.
+- Deleting a reference between records that are not related returns `204 No Content`.
+
+**Workaround**: verify the records, and the relationship, with `GET` requests before or after the `$ref` call.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## Field names that collide with table names
+
+**Behavior**: in path positions, a field whose name matches a table (for example a `email` field when an `email` table exists), or is `id`, is read as a relationship or keyword.
+
+- `GET {table}({key})/email/$value` fails (error -1019 or HTTP 400). Quoting the name does not help.
+- `$select=address` on a navigation URL (`contact({key})/email?$select=address`) returns a different entity instead of the field.
+
+**Workaround**: use the field ID (`FMFID:<n>`) in place of the name. Both cases work with it.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## Field `$value` rejects an `Accept` header naming `text/plain`
+
+**Behavior**: `GET .../{field}/$value` with an `Accept` header that contains `text/plain` (alone or in a list) fails with error 406 ("Unexpected internal OData Provider error"), although the response type on success is `text/plain`.
+
+**Workaround**: send `Accept: */*`, `application/json`, or no `Accept` header.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## `$crossjoin` result shape and option limits
+
+**Behavior**:
+
+- Without `$expand`, all fields of all tables are returned merged into one object, not only record references.
+- Rows are flat. Same-named fields of different tables appear as repeated JSON keys, which standard JSON parsers silently collapse to the last one.
+- A table referenced in `$filter` must also be listed in `$expand`, otherwise error 8309 can result.
+- A top-level `$select` is rejected (error 8309); use `$select` inside `$expand`.
+- The table list must not contain spaces.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## Webhook request forms
+
+**Behavior**:
+
+- `Webhook.Get({id})` is a `GET`.
+- `Webhook.Delete({id})` needs a JSON request body, such as `{}`; a `POST` sent as `application/x-www-form-urlencoded` returns error -1004.
+- An unquoted `id` in the `select` of `Webhook.Add` fails with error -1002.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## `cast()` is required in collection queries
+
+**Behavior**: the path form `Field/Edm.Type` fails in a collection `$select` or `$filter` (error 8309). It works when reading one property of one record, `GET {table}({key})/{field}/Edm.String`.
+
+- `$filter=cast(Field,Edm.String) eq '0'` works.
+- `$select=cast(Field,Edm.String)` fails (error -1002). Use `$compute=cast(Field,Edm.String) as alias`.
+- Field names containing spaces must be double-quoted inside `cast()`.
+
+**Observed on**: FileMaker Server 26.1.1.
+
+## `$compute` is accepted although not documented
+
+**Documented behavior**: the Claris guide does not list `$compute` among supported features, nor among unsupported ones. Earlier revisions of this specification marked it as not supported.
+
+**Observed behavior**: FMS 26.1.1 evaluated `cast()`, `add`, `toupper()`, `concat()` and `length()` in `$compute`, including two assignments in one request. When `$select` is omitted, the response holds only the computed aliases.
+
+The minimum server version is unknown, so the per-version `$compute` flags in the capability manifest and language packages are unchanged. Treat support as version-specific observed behavior.
+
+**Observed on**: FileMaker Server 26.1.1.
+

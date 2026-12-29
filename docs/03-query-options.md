@@ -15,7 +15,7 @@ FileMaker OData supports a subset of OData 4.0 system query options. This docume
 | `$count` | Yes | Inline `?$count=true` only; `/$count` suffix not supported |
 | `$apply` | Yes | Claris 2024+ (FMS 22.0.1+) |
 | `$search` | No | Explicitly unsupported |
-| `$compute` | No | Not supported |
+| `$compute` | Undocumented | Accepted by FMS 26.1.1; see [13-quirks.md](13-quirks.md) |
 | `$format` | Limited | Overridden by `Accept` header |
 
 ## `$filter`
